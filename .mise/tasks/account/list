@@ -1,27 +1,97 @@
 #!/usr/bin/env bash
 #MISE description="List configured email accounts"
+#USAGE flag "--json" default=#false help="Output JSON"
+#USAGE example "emails account list"
+#USAGE example "emails account list --json"
 
-set -euo pipefail
+account_json() {
+    local account="${1}"
+    local address default sign_cmd
 
-EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$MISE_CONFIG_ROOT/lib/email.sh"
+    if ! address="$(email_account_field "${account}" email)"; then
+        printf 'Could not read address for account %s\n' "${account}" >&2
+        return 1
+    fi
 
-if [ ! -f "$CONFIG_FILE" ]; then
-  echo "No email config found: $CONFIG_FILE"
-  exit 0
-fi
+    if ! default="$(email_account_field "${account}" default)"; then
+        printf 'Could not read default-account specifier for account %s\n' "${account}" >&2
+        return 1
+    fi
 
-accounts="$(email_account_names)"
-if [ -z "$accounts" ]; then
-  echo "No email accounts configured in $CONFIG_FILE"
-  exit 0
-fi
+    if ! sign_cmd="$(email_account_field "${account}" pgp.sign-cmd)"; then
+        printf 'Could not read PGP configuration for account %s\n' "${account}" >&2
+        return 1
+    fi
 
-while IFS= read -r account; do
-  [ -n "$account" ] || continue
-  email="$(email_account_field "$account" email)"
-  default="$(email_account_field "$account" default)"
-  sign_cmd="$(email_account_field "$account" pgp.sign-cmd)"
-  [ "$default" = "true" ] && default="yes" || default="no"
-  [ -n "$sign_cmd" ] && gpg="yes" || gpg="no"
-  printf '%s|%s|%s|%s\n' "$account" "$email" "$default" "$gpg"
-done <<< "$accounts" | gum table -p -s '|' -c 'Account,Address,Default,GPG'
+    jq -cn \
+        --arg name "${account}" \
+        --arg address "${address}" \
+        --arg default "${default}" \
+        --arg sign_cmd "${sign_cmd}" \
+        '{
+            name: $name,
+            address: $address,
+            default: ($default == "true"),
+            gpg: ($sign_cmd != "")
+        }'
+}
+
+collect_accounts() {
+    local accounts account
+
+    if ! accounts="$(email_account_names)"; then
+        printf 'Failed to retrieve email accounts\n' >&2
+        return 1
+    fi
+
+    while IFS= read -r account; do
+        if [[ -z "${account}" ]]; then
+            continue
+        fi
+
+        if ! account_json "${account}"; then
+            printf 'Failed to get data for account %s\n' "${account}" >&2
+            return 1
+        fi
+    done <<< "${accounts}" | jq -cs '.'
+}
+
+print_accounts_table() {
+    local accounts="${1}"
+
+    if [[ "${accounts}" == "[]" ]]; then
+        printf 'No email accounts configured in %s\n' "${CONFIG_FILE}"
+        return 0
+    fi
+
+    printf '%s\n' "${accounts}" |
+        jq -r '
+            def yes_no: if . then "yes" else "no" end;
+            .[] | [
+                .name,
+                .address,
+                (.default | yes_no),
+                (.gpg | yes_no)
+            ] | join("|")
+        ' | gum table -p -s '|' -c 'Account,Address,Default,GPG'
+}
+
+main() (
+    set -euo pipefail
+
+    local accounts
+    local json="${usage_json:-false}"
+
+    EMAILS_NO_ACCOUNT_RESOLUTION=1 \
+        source "${MISE_CONFIG_ROOT}/lib/email.sh"
+
+    accounts="$(collect_accounts)"
+
+    if [[ "${json}" == "true" ]]; then
+        printf '%s\n' "${accounts}"
+    else
+        print_accounts_table "${accounts}"
+    fi
+)
+
+main
