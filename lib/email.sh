@@ -237,16 +237,19 @@ EOF
 
 email_load_account() {
   ACCOUNT="$(email_choose_account "${1:-}")" || return 1
+
   ACCOUNT_EMAIL="$(email_account_field "$ACCOUNT" email)" || return 1
   if [[ -z "$ACCOUNT_EMAIL" ]]; then
     email_fail "Email account '$ACCOUNT' is missing an email field in $CONFIG_FILE"
     return 1
   fi
+
   ACCOUNT_DISPLAY_NAME="$(email_account_field "$ACCOUNT" display-name)" || return 1
   if ! ACCOUNT_FROM="$(email_format_mailbox "$ACCOUNT_EMAIL" "$ACCOUNT_DISPLAY_NAME")"; then
     email_fail "Email account '$ACCOUNT' has an invalid display-name in $CONFIG_FILE"
     return 1
   fi
+
   ACCOUNT_DOWNLOADS_DIR="$(email_account_field "$ACCOUNT" downloads-dir)" || return 1
   if [[ -z "$ACCOUNT_DOWNLOADS_DIR" ]]; then
     ACCOUNT_DOWNLOADS_DIR="$CONFIG_DIR/downloads/$ACCOUNT"
