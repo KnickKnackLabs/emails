@@ -10,115 +10,34 @@ set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/email.sh"
 
-ID="$usage_id"
+ID="${usage_id:?Find message IDs with emails list}"
 FOLDER="${usage_folder:-INBOX}"
+original=$(mktemp "${TMPDIR:-/tmp}/emails-read.XXXXXX")
+trap 'rm -f -- "$original"' EXIT
 
-if [ -z "$ID" ]; then
-  echo "Usage: emails read <id>"
-  echo ""
-  echo "Find message IDs with: emails list"
-  exit 1
-fi
-
-# Verify GPG signature on the raw message.
-SIG_TAG=""
-TMPDIR=$(mktemp -d)
-trap 'rm -rf "$TMPDIR"' EXIT
-
-extract_email() {
-  local text="$1"
-  local email
-  if email=$(printf '%s\n' "$text" | grep -oE '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}' | head -1); then
-    printf '%s\n' "$email" | tr '[:upper:]' '[:lower:]'
-  fi
-}
-
-if emails_himalaya message export --full -a "$ACCOUNT" -f "$FOLDER" -d "$TMPDIR/msg.eml" "$ID" >/dev/null 2>&1; then
-  GPG_OUTPUT=$(gpg --verify "$TMPDIR/msg.eml" 2>&1) && GPG_EXIT=0 || GPG_EXIT=$?
-
-  if [ "$GPG_EXIT" -eq 0 ] && echo "$GPG_OUTPUT" | grep -q "Good signature"; then
-    SIGNER=$(echo "$GPG_OUTPUT" | grep "Good signature from" | sed 's/.*Good signature from "\(.*\)".*/\1/')
-    SIGNER_EMAIL=$(extract_email "$SIGNER")
-    FROM_HEADER=""
-    if ! FROM_HEADER=$(grep -m1 -i "^From:" "$TMPDIR/msg.eml" 2>/dev/null); then
-      FROM_HEADER=""
-    fi
-    FROM_EMAIL=$(extract_email "$FROM_HEADER")
-    if [ -n "$SIGNER_EMAIL" ] && [ -n "$FROM_EMAIL" ] && [ "$SIGNER_EMAIL" != "$FROM_EMAIL" ]; then
-      SIG_TAG="(⚠ Signed by ${SIGNER} — sender mismatch)"
-    else
-      SIG_TAG="(✓ Signed by ${SIGNER})"
-    fi
-  elif echo "$GPG_OUTPUT" | grep -q "BAD signature"; then
-    SIG_TAG="(✗ Bad signature)"
-  elif echo "$GPG_OUTPUT" | grep -q "no valid OpenPGP data"; then
-    SIG_TAG="(⚠ Unsigned)"
-  elif echo "$GPG_OUTPUT" | grep -qi "No public key"; then
-    KEY_ID=$(echo "$GPG_OUTPUT" | grep -i "using .* key" | sed 's/.*key \([A-Fa-f0-9]*\).*/\1/' | tail -c 17)
-    SIG_TAG="(⚠ Signed, unknown key ${KEY_ID})"
+emails_himalaya message read -m "$FOLDER" --seen --raw -- "$ID" > "$original"
+signature=$(python3 -B "$MISE_CONFIG_ROOT/lib/verify_message.py" "$original")
+rendered=$(emails_himalaya message parse "$original")
+shown=false
+while IFS= read -r line; do
+  if [[ "$shown" == false && "$line" == From:* ]]; then
+    printf '%s %s\n' "$line" "$signature"
+    shown=true
   else
-    SIG_TAG="(⚠ Could not verify signature)"
+    printf '%s\n' "$line"
   fi
-else
-  SIG_TAG="(⚠ Could not verify signature)"
-fi
+done <<< "$rendered"
 
-# Read the message, stripping MML tags
-OUTPUT=$(emails_himalaya message read -a "$ACCOUNT" -f "$FOLDER" "$ID" \
-  | sed -E '/^[[:space:]]*<#\/?part/d; /^[[:space:]]*<#\/?multipart/d')
-
-if [ -n "$SIG_TAG" ]; then
-  DONE=false
-  while IFS= read -r line; do
-    if [[ "$DONE" == false ]] && [[ "$line" == From:* ]]; then
-      echo "${line} ${SIG_TAG}"
-      DONE=true
-    else
-      echo "$line"
-    fi
-  done <<< "$OUTPUT"
-else
-  echo "$OUTPUT"
-fi
-
-# Check for attachments
-HAS_ATTACHMENT="false"
-if [ -f "$TMPDIR/msg.eml" ] && grep -qi "^Content-Disposition: attachment" "$TMPDIR/msg.eml"; then
-  HAS_ATTACHMENT="true"
-fi
-
-if [ "$HAS_ATTACHMENT" = "true" ]; then
-  if [ "${usage_save_attachments:-false}" = "true" ]; then
-    DOWNLOADS_DIR="$ACCOUNT_DOWNLOADS_DIR"
-    mkdir -p "$DOWNLOADS_DIR"
-
-    # mkdir -p ran above so the dir exists; ls should not fail here
-    BEFORE=$(ls -1 "$DOWNLOADS_DIR")
-    printf '%s\n' "$BEFORE" | sort > "$TMPDIR/attachments-before"
-    emails_himalaya attachment download -a "$ACCOUNT" -f "$FOLDER" -o plain "$ID" >/dev/null 2>&1
-    AFTER=$(ls -1 "$DOWNLOADS_DIR")
-    printf '%s\n' "$AFTER" | sort > "$TMPDIR/attachments-after"
-    NEW_FILES=$(comm -13 "$TMPDIR/attachments-before" "$TMPDIR/attachments-after")
-
-    FOUND=0
-    echo ""
-    echo "Attachments:"
-    while IFS= read -r fname; do
-      [ -n "$fname" ] || continue
-      f="$DOWNLOADS_DIR/$fname"
-      if [[ "$fname" != *.* ]] && file -b "$f" | grep -qi "pgp\|gpg"; then
-        rm -f "$f"
-      else
-        FOUND=$((FOUND + 1))
-        echo "  $fname ($(du -h "$f" | cut -f1 | tr -d ' '))"
-      fi
-    done <<< "$NEW_FILES"
-
-    if [ "$FOUND" -eq 0 ]; then
-      echo "  (no attachments after filtering signatures)"
-    fi
+attachments=$(emails_himalaya --json attachment list -m "$FOLDER" -- "$ID")
+parts=$(jq -r '.attachments[] | select(.role == "attachment" and .mime != "application/pgp-signature") | .id' <<< "$attachments")
+if [ -n "$parts" ]; then
+  if [ "${usage_save_attachments:-false}" = true ]; then
+    mkdir -p "$ACCOUNT_DOWNLOADS_DIR"
+    echo 'Attachments:'
+    while IFS= read -r part; do
+      emails_himalaya attachment download -m "$FOLDER" --dir "$ACCOUNT_DOWNLOADS_DIR" -- "$ID" "$part"
+    done <<< "$parts"
   else
-    echo ""
-    echo "This message has attachments. Use -s to download to $ACCOUNT_DOWNLOADS_DIR/"
+    printf '\nThis message has attachments. Use -s to download to %s/\n' "$ACCOUNT_DOWNLOADS_DIR"
   fi
 fi

@@ -68,15 +68,11 @@ setup() {
   [[ "$output" == *"Message B"* ]]
 
   # Delete just the first one
-  local ids
-  ids=$(himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null \
-    | tail -n +4 | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}' | grep -E '^[0-9]+$')
-
   local first_id
-  first_id=$(echo "$ids" | head -1)
+  first_id=$(latest_envelope_id)
 
   emails delete "$first_id"
 
   # One remains in INBOX
-  [ "$(maildir_count INBOX)" -ge 1 ]
+  [ "$(maildir_count INBOX)" -eq 1 ]
 }

@@ -32,7 +32,6 @@ SH
 
 @test "reply: argument parser failure cannot send without intended attachments" {
   export PARTIAL_ARGUMENT=''
-  set_mock_response $'To: person@example.test\nSubject: Re: Test\n\n'
   printf 'synthetic attachment\n' > "$BATS_TEST_TMPDIR/attachment.txt"
 
   run emails reply 42 --body 'This is a sufficiently long synthetic reply for testing only.' --attach "$BATS_TEST_TMPDIR/attachment.txt"
@@ -67,21 +66,13 @@ SH
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$MOCK_HIMALAYA_CALLS"
 case "$*" in
-  *'message export'*)
-    while [ "$#" -gt 1 ]; do
-      if [ "$1" = -d ]; then
-        printf 'Content-Disposition: attachment\n' > "$2"
-        break
-      fi
-      shift
-    done ;;
   *'message read'*) printf 'From: sender@example.test\n\nSynthetic message\n' ;;
+  *'message parse'*) printf 'From: sender@example.test\n\nSynthetic message\n' ;;
+  *'attachment list'*)
+    printf '%s\n' '{"attachments":[{"id":"2","role":"attachment","mime":"text/plain"}]}'
+    exit 3 ;;
 esac
 SH
-  printf '#!/bin/sh\nexit 1\n' > "$MOCK_BIN/gpg"
-  printf '#!/bin/sh\nexit 43\n' > "$MOCK_BIN/sort"
-  chmod +x "$MOCK_BIN/gpg" "$MOCK_BIN/sort"
-
   run emails read 42 --save-attachments
 
   [ "$status" -ne 0 ]

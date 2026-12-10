@@ -17,10 +17,11 @@ if [ -z "$ID" ]; then
   exit 1
 fi
 
-# Create Archive folder if it doesn't exist
-if ! emails_himalaya folder list -a "$ACCOUNT" | grep -q "^| Archive "; then
-  emails_himalaya folder create -a "$ACCOUNT" Archive
+# A failed listing is not evidence that Archive does not exist.
+mailboxes=$(emails_himalaya --json mailbox list)
+if ! jq -e 'any(.mailboxes[]; .name == "Archive")' <<< "$mailboxes" > /dev/null; then
+  emails_himalaya mailbox create Archive
 fi
 
-emails_himalaya message move -a "$ACCOUNT" Archive "$ID"
+emails_himalaya message move --to Archive -- "$ID"
 echo "Archived message $ID"

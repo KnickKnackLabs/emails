@@ -24,7 +24,7 @@ setup() {
 
   run emails list -n 2
   [ "$status" -eq 0 ]
-  [[ "$output" == *"more available"* ]]
+  [[ "$output" == *"Next page"* ]]
 }
 
 @test "list: shows different folders" {
@@ -55,5 +55,5 @@ setup() {
 @test "list: empty folder shows no messages" {
   run emails list
   [ "$status" -eq 0 ]
-  [[ "$output" == *"SUBJECT"* ]]
+  [[ "$output" == *"empty"* ]]
 }

@@ -25,32 +25,30 @@ setup() {
   set_mock_response ""
   run emails list -n 5
   [ "$status" -eq 0 ]
-  assert_himalaya_called "--page-size 6"
+  assert_himalaya_called "--page-size 5"
 }
 
 @test "list: respects --folder flag" {
   set_mock_response ""
   run emails list -f Sent
   [ "$status" -eq 0 ]
-  assert_himalaya_called "-f Sent"
+  assert_himalaya_called "-m Sent"
 }
 
 @test "list: --unread adds query filter" {
   set_mock_response ""
   run emails list --unread
   [ "$status" -eq 0 ]
-  assert_himalaya_called "not flag seen"
+  assert_himalaya_called "envelope search"
+  assert_himalaya_called "is:unread"
 }
 
-@test "list: --count mode calls himalaya with large page size" {
-  set_mock_response "
-| ID  | FLAGS | SUBJECT    | FROM              | DATE       |
-|-----|-------|------------|-------------------|------------|
-| 1   |  *    | Test email | bob@ricon.family  | 2026-04-04 |
-"
+@test "list: --count reads the structured mailbox total" {
+  set_mock_response '{"envelopes":[],"total":12,"nextPage":null,"errors":[]}'
   run emails list --count
   [ "$status" -eq 0 ]
-  assert_himalaya_called "--page-size 10000"
+  [ "$output" = 12 ]
+  assert_himalaya_called "--page-size 0"
 }
 
 @test "list: fails without email config" {

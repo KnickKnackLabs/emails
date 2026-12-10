@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run integration tests (maildir-backed, no network)"
+#MISE description="Run integration tests (Maildir and loopback SMTP)"
 
 set -euo pipefail
 

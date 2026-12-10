@@ -48,8 +48,8 @@ echo ""
 echo "Folders:"
 {
   for folder in INBOX Sent Trash Archive; do
-    if folder_output=$(emails_himalaya envelope list -a "$ACCOUNT" -f "$folder" --page-size 1000 2>/dev/null); then
-      count=$(echo "$folder_output" | tail -n +4 | wc -l | tr -d ' ')
+    if folder_output=$(emails_himalaya --json envelope list -m "$folder" --page-size 1 2>/dev/null); then
+      count=$(jq -r '.total // "?"' <<< "$folder_output")
     else
       count="?"
     fi
@@ -59,11 +59,7 @@ echo "Folders:"
 
 echo ""
 echo "Recent messages:"
-EMAILS=""
-if emails_output=$(emails_himalaya envelope list -a "$ACCOUNT" -w 100 2>/dev/null); then
-  EMAILS=$(echo "$emails_output" | head -7)
-fi
-if [ -n "$EMAILS" ]; then
+if EMAILS=$(emails_himalaya envelope list --page-size 5 2>/dev/null); then
   while IFS= read -r line; do
     printf '  %s\n' "$line"
   done <<< "$EMAILS"

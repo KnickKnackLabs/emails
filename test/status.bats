@@ -12,14 +12,18 @@ setup() {
 [accounts.personal]
 default = false
 email = "person@example.test"
+backend.type = "imap"
 backend.host = "imap.example.test"
+backend.login = "person@example.test"
 backend.port = 993
 backend.auth.raw = "personal-pass"
 
 [accounts.kkl]
 default = true
 email = "c0da@knacklabs.co"
+backend.type = "imap"
 backend.host = "imap.knacklabs.test"
+backend.login = "c0da@knacklabs.co"
 backend.port = 993
 backend.auth.raw = "kkl-pass"
 EOF
@@ -31,7 +35,7 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"Resolved account: personal <person@example.test>"* ]]
   [[ "$output" == *"Connection: ✓"* ]]
-  grep -qF -- 'envelope list -a personal --max-width 0' "$MOCK_HIMALAYA_CALLS"
+  grep -qF -- '-a personal --json envelope list --page-size 1' "$MOCK_HIMALAYA_CALLS"
 }
 
 @test "status: uses default account when no account is supplied" {

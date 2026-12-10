@@ -5,8 +5,12 @@ bats_require_minimum_version 1.5.0
 load helpers
 
 setup() {
-  setup_agent
+  setup_agent --unsigned
   setup_mock_himalaya
+}
+
+sent_body() {
+  python3 -B -c 'from email.parser import BytesParser; from email.policy import default; import sys; print(BytesParser(policy=default).parse(sys.stdin.buffer).get_body().get_content(), end="")' < "$MOCK_HIMALAYA_STDIN"
 }
 
 @test "send: fails without arguments" {
@@ -56,7 +60,7 @@ setup() {
 @test "send: allows short body with --allow-short" {
   run emails send user@example.com "Test Subject" "hi" --allow-short
   [ "$status" -eq 0 ]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
 }
 
 @test "send: sends with sufficient body length" {
@@ -64,7 +68,7 @@ setup() {
   run emails send user@example.com "Test Subject" "$body"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Sent to user@example.com"* ]]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
 }
 
 @test "send: uses account display-name in From header" {
@@ -80,16 +84,14 @@ setup() {
   run emails send user@example.com "Subject" "$body"
   [ "$status" -eq 0 ]
 
-  # Check that himalaya was called and the MML included text/plain
-  # (the mock just logs args, the actual MML goes via stdin which we can't easily capture)
-  assert_himalaya_called "template send"
+  [[ "$(himalaya_stdin)" == *"Content-Type: text/plain"* ]]
 }
 
 @test "send: --html flag accepted" {
   local body="<h1>Hello</h1><p>This is an HTML email body that is definitely long enough to pass validation.</p>"
   run emails send user@example.com "Subject" --html "$body"
   [ "$status" -eq 0 ]
-  assert_himalaya_called "template send"
+  [[ "$(himalaya_stdin)" == *"Content-Type: text/html"* ]]
 }
 
 @test "send: reads body from file path" {
@@ -97,7 +99,7 @@ setup() {
   echo "This is a message body loaded from a file, long enough to pass the minimum length check." > "$body_file"
   run emails send user@example.com "Subject" "$body_file"
   [ "$status" -eq 0 ]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
 }
 
 @test "send: reads body from stdin" {
@@ -112,7 +114,7 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" != *"too short"* ]]
   [[ "$output" != *"body is required"* ]]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
 }
 
 @test "send: rejects missing attachment file" {
@@ -128,7 +130,7 @@ setup() {
   echo "fake pdf" > "$attach"
   run emails send user@example.com "Subject" "$body" -a "$attach"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Attaching: doc.pdf"* ]]
+  [[ "$(himalaya_stdin)" == *'Content-Disposition: attachment; filename="doc.pdf"'* ]]
 }
 
 @test "send: rejects subject that looks like an email address" {
@@ -145,11 +147,11 @@ setup() {
   run emails send --to user@example.com --subject "Explicit flags test" -b "$body"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Sent to user@example.com"* ]]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: user@example.com"* ]]
   [[ "$mml" == *"Subject: Explicit flags test"* ]]
-  [[ "$mml" == *"$body"* ]]
+  [[ "$(sent_body)" == "$body" ]]
 }
 
 @test "send: --to and --subject flags override positionals" {
@@ -167,7 +169,7 @@ setup() {
   run emails send --to user@example.com --subject candi@example.com -b "$body"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Sent to user@example.com"* ]]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
 }
 
 @test "send: --file JSON input sends message" {
@@ -182,11 +184,11 @@ JSON
   run emails send --file "$spec"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Sent to user@example.com"* ]]
-  assert_himalaya_called "template send"
+  assert_himalaya_called "message send"
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: user@example.com"* ]]
   [[ "$mml" == *"Subject: File spec test"* ]]
-  [[ "$mml" == *"structured agent email sending"* ]]
+  [[ "$(sent_body)" == *"structured agent email sending"* ]]
 }
 
 @test "send: --file JSON with cc array" {

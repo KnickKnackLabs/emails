@@ -23,7 +23,7 @@ setup() {
   [[ "$output" != *"Delete me"* ]]
 
   # Present in Trash
-  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -f Trash --page-size 100 2>/dev/null
+  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -m Trash --page-size 100 2>/dev/null
   [[ "$output" == *"Delete me"* ]]
 }
 
@@ -42,7 +42,7 @@ setup() {
   [[ "$output" != *"Destroy me"* ]]
 
   # Not in Trash either
-  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -f Trash --page-size 100 2>/dev/null
+  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -m Trash --page-size 100 2>/dev/null
   [[ "$output" != *"Destroy me"* ]]
 }
 

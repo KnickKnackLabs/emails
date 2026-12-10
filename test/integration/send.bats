@@ -12,7 +12,7 @@ setup() {
     "This is a test message sent through the integration test suite for validation." \
     --allow-short
 
-  # Message should appear in INBOX (delivered by fake sendmail)
+  # Message should appear in INBOX (delivered by the loopback SMTP fixture)
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"Integration test"* ]]
@@ -22,7 +22,7 @@ setup() {
   emails send test-agent@ricon.family "Sent copy test" \
     "Verifying that a copy of the sent message appears in the Sent folder automatically."
 
-  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -f Sent --page-size 100 2>/dev/null
+  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -m Sent --page-size 100 2>/dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"Sent copy test"* ]]
 }

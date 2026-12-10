@@ -70,52 +70,7 @@ if [ "$BODY_LEN" -lt 50 ] && [ "${usage_allow_short:-false}" != "true" ]; then
   exit 1
 fi
 
-# Determine content type
-CONTENT_TYPE="text/plain"
-if [ "${usage_html:-false}" = "true" ]; then
-  CONTENT_TYPE="text/html"
-fi
-
-# Build attachment MML parts and validate files
-ATTACH_MML=""
-ATTACHES=()
-ATTACH_COUNT=0
-ATTACH_LINES=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n')
-while IFS= read -r filepath; do
-  if [ -n "$filepath" ]; then
-    ATTACHES+=("$filepath")
-    ATTACH_COUNT=$((ATTACH_COUNT + 1))
-  fi
-done <<< "$ATTACH_LINES"
-
-if [ "$ATTACH_COUNT" -gt 0 ]; then
-  for filepath in ${ATTACHES[@]+"${ATTACHES[@]}"}; do
-    if [[ "$filepath" != /* ]]; then
-      filepath="$(cd "$(dirname "$filepath")" && pwd)/$(basename "$filepath")"
-    fi
-    if [ ! -f "$filepath" ]; then
-      echo "Error: Attachment not found: $filepath"
-      exit 1
-    fi
-    ATTACH_MML="${ATTACH_MML}
-<#part filename=\"${filepath}\"><#/part>"
-    echo "Attaching: $(basename "$filepath") ($(du -h "$filepath" | cut -f1 | tr -d ' '))"
-  done
-fi
-
-# Get reply template headers
-REPLY_TEMPLATE=$(emails_himalaya template reply -a "$ACCOUNT" "$ID" "")
-HEADERS=$(echo "$REPLY_TEMPLATE" | sed '/^$/q')
-
-# Check that the reply template has a recipient
-REPLY_TO=$(echo "$HEADERS" | grep -i "^To:" | sed 's/^To:[[:space:]]*//')
-if [ -z "$REPLY_TO" ]; then
-  echo "Error: Cannot determine recipient for reply (empty To: header)."
-  echo "This can happen when replying to your own messages."
-  exit 1
-fi
-
-# Add CC header if specified
+# Add CC recipients if specified.
 CCS=()
 CC_COUNT=0
 CC_LINES=$(printf '%s' "${usage_cc:-}" | xargs printf '%s\n')
@@ -126,52 +81,17 @@ while IFS= read -r cc; do
   fi
 done <<< "$CC_LINES"
 
+CC_ADDRS=""
 if [ "$CC_COUNT" -gt 0 ]; then
   CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
-  HEADERS=$(echo "$HEADERS" | sed "/^Subject:/a\\\nCc: $CC_ADDRS")
 fi
 
-SIGN_CMD="$(email_account_field "$ACCOUNT" pgp.sign-cmd)"
-SIGN_MODE="auto"
-if [ "${usage_sign:-false}" = "true" ] && [ "${usage_no_sign:-false}" = "true" ]; then
-  echo "Error: use either --sign or --no-sign, not both" >&2
-  exit 1
-elif [ "${usage_sign:-false}" = "true" ]; then
-  SIGN_MODE="required"
-elif [ "${usage_no_sign:-false}" = "true" ]; then
-  SIGN_MODE="disabled"
-fi
+# Resolve all inputs before reading the original; leave its seen flag alone.
+original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX")
+trap 'rm -f -- "$original"' EXIT
+emails_himalaya message read --raw -- "$ID" > "$original"
 
-MML_MULTIPART_ATTR="type=mixed"
-case "$SIGN_MODE" in
-  required)
-    if [ -z "$SIGN_CMD" ]; then
-      echo "Error: account '$ACCOUNT' has no GPG signing configured" >&2
-      echo "Enable it with: emails account gpg enable $ACCOUNT --local-user <gpg-user>" >&2
-      exit 1
-    fi
-    MML_MULTIPART_ATTR="type=mixed sign=pgpmime"
-    ;;
-  auto)
-    if [ -n "$SIGN_CMD" ]; then
-      MML_MULTIPART_ATTR="type=mixed sign=pgpmime"
-    fi
-    ;;
-  disabled)
-    MML_MULTIPART_ATTR="type=mixed"
-    ;;
-esac
-
-# Build the full message with account-policy body and optional attachments
-{
-  echo "$HEADERS"
-  echo ""
-  echo "<#multipart $MML_MULTIPART_ATTR>"
-  echo "<#part type=$CONTENT_TYPE>"
-  echo "$BODY"
-  echo "<#/part>"
-  echo "$ATTACH_MML"
-  echo "<#/multipart>"
-} | emails_himalaya template send -a "$ACCOUNT"
+printf '%s' "$BODY" | email_send_message \
+  "--reply-to-message=$original" "--own-address=$ACCOUNT_EMAIL" "--cc=$CC_ADDRS"
 
 echo "Reply sent"

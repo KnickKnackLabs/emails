@@ -188,8 +188,6 @@ if [ -z "$BODY" ]; then
   BODY=$(cat)
 fi
 
-FROM="${ACCOUNT_FROM:-$ACCOUNT_EMAIL}"
-
 if [ -z "${BODY:-}" ]; then
   echo "Error: Message body is required"
   exit 1
@@ -203,41 +201,7 @@ if [ "$BODY_LEN" -lt 50 ] && [ "${usage_allow_short:-false}" != "true" ]; then
   exit 1
 fi
 
-# Determine content type
-CONTENT_TYPE="text/plain"
-if [ "${usage_html:-false}" = "true" ]; then
-  CONTENT_TYPE="text/html"
-fi
-
-# Build attachment MML parts and validate files
-ATTACH_MML=""
-ATTACHES=()
-ATTACH_COUNT=0
-ATTACH_LINES=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n')
-while IFS= read -r filepath; do
-  if [ -n "$filepath" ]; then
-    ATTACHES+=("$filepath")
-    ATTACH_COUNT=$((ATTACH_COUNT + 1))
-  fi
-done <<< "$ATTACH_LINES"
-
-if [ "$ATTACH_COUNT" -gt 0 ]; then
-  for filepath in ${ATTACHES[@]+"${ATTACHES[@]}"}; do
-    if [[ "$filepath" != /* ]]; then
-      filepath="$(cd "$(dirname "$filepath")" && pwd)/$(basename "$filepath")"
-    fi
-    if [ ! -f "$filepath" ]; then
-      echo "Error: Attachment not found: $filepath"
-      exit 1
-    fi
-    ATTACH_MML="${ATTACH_MML}
-<#part filename=\"${filepath}\"><#/part>"
-    echo "Attaching: $(basename "$filepath") ($(du -h "$filepath" | cut -f1 | tr -d ' '))"
-  done
-fi
-
-# Build CC header: combine addresses from --file and --cc flags
-CC_HEADER=""
+# Combine CC addresses from --file and --cc flags.
 CC_ADDRS=""
 CCS=()
 CC_COUNT=0
@@ -258,55 +222,12 @@ done <<< "$CC_LINES"
 
 if [ "$CC_COUNT" -gt 0 ]; then
   CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
-  CC_HEADER="Cc: $CC_ADDRS"
 fi
 
-SIGN_CMD="$(email_account_field "$ACCOUNT" pgp.sign-cmd)"
-SIGN_MODE="auto"
-if [ "${usage_sign:-false}" = "true" ] && [ "${usage_no_sign:-false}" = "true" ]; then
-  echo "Error: use either --sign or --no-sign, not both" >&2
-  exit 1
-elif [ "${usage_sign:-false}" = "true" ]; then
-  SIGN_MODE="required"
-elif [ "${usage_no_sign:-false}" = "true" ]; then
-  SIGN_MODE="disabled"
-fi
+printf '%s' "$BODY" | email_send_message \
+  "--to=$TO_ADDRS" "--cc=$CC_ADDRS" "--subject=$SUBJECT"
 
-MML_MULTIPART_ATTR="type=mixed"
-case "$SIGN_MODE" in
-  required)
-    if [ -z "$SIGN_CMD" ]; then
-      echo "Error: account '$ACCOUNT' has no GPG signing configured" >&2
-      echo "Enable it with: emails account gpg enable $ACCOUNT --local-user <gpg-user>" >&2
-      exit 1
-    fi
-    MML_MULTIPART_ATTR="type=mixed sign=pgpmime"
-    ;;
-  auto)
-    if [ -n "$SIGN_CMD" ]; then
-      MML_MULTIPART_ATTR="type=mixed sign=pgpmime"
-    fi
-    ;;
-  disabled)
-    MML_MULTIPART_ATTR="type=mixed"
-    ;;
-esac
-
-emails_himalaya template send -a "$ACCOUNT" << EOF
-From: $FROM
-To: $TO_ADDRS
-${CC_HEADER:+$CC_HEADER
-}Subject: $SUBJECT
-
-<#multipart $MML_MULTIPART_ATTR>
-<#part type=$CONTENT_TYPE>
-$BODY
-<#/part>
-$ATTACH_MML
-<#/multipart>
-EOF
-
-if [ -n "${CC_HEADER:-}" ]; then
+if [ -n "$CC_ADDRS" ]; then
   echo "Sent to $TO_ADDRS (cc: $CC_ADDRS)"
 else
   echo "Sent to $TO_ADDRS"
