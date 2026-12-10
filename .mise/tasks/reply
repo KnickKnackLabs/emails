@@ -86,12 +86,22 @@ if [[ "$CC_COUNT" -gt 0 ]]; then
   CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
 fi
 
+SIGNING=$(email_signing_mode "${usage_sign:-false}" "${usage_no_sign:-false}")
+SUBTYPE=plain
+if [[ "${usage_html:-false}" = true ]]; then
+  SUBTYPE=html
+fi
+
+ATTACHMENT_PATHS=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n')
+
 # Resolve all inputs before reading the original; leave its seen flag alone.
 original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX")
 trap 'rm -f -- "$original"' EXIT
 emails_himalaya message read --raw -- "$ID" > "$original"
 
 printf '%s' "$BODY" | email_send_message \
+  "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" "$ATTACHMENT_PATHS" \
+  "--from=$ACCOUNT_FROM" "--subtype=$SUBTYPE" "--signing=$SIGNING" \
   "--reply-to-message=$original" "--own-address=$ACCOUNT_EMAIL" "--cc=$CC_ADDRS"
 
 echo "Reply sent"

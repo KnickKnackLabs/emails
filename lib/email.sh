@@ -262,20 +262,28 @@ fi
 
 email_load_account "${usage_account:-}" || return 1 2>/dev/null || exit 1
 
+email_run_himalaya() {
+  local binary="$1" config="$2" account="$3"
+  shift 3
+
+  python3 -B "$EMAILS_LIB_DIR/himalaya_config.py" "$binary" "$config" "$account" -- "$@"
+}
+
 emails_himalaya() {
-  python3 -B "$EMAILS_LIB_DIR/himalaya_config.py" \
-    "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" -- "$@"
+  email_run_himalaya "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" "$@"
 }
 
 email_signing_mode() {
-  if [[ "$1" = true && "$2" = true ]]; then
+  local sign_requested="$1" unsigned_requested="$2"
+
+  if [[ "$sign_requested" = true && "$unsigned_requested" = true ]]; then
     email_fail 'Error: use either --sign or --no-sign, not both'
     return 1
   fi
 
-  if [[ "$1" = true ]]; then
+  if [[ "$sign_requested" = true ]]; then
     printf '%s\n' required
-  elif [[ "$2" = true ]]; then
+  elif [[ "$unsigned_requested" = true ]]; then
     printf '%s\n' disabled
   else
     printf '%s\n' auto
@@ -283,18 +291,11 @@ email_signing_mode() {
 }
 
 email_compose_draft() {
-  local draft="$1"
-  shift
+  local draft="$1" config="$2" account="$3" attachment_paths="$4"
+  shift 4
 
-  local signing subtype=plain
-  signing=$(email_signing_mode "${usage_sign:-false}" "${usage_no_sign:-false}") || return
-  if [[ "${usage_html:-false}" = true ]]; then
-    subtype=html
-  fi
-
-  local attachment attachment_lines
+  local attachment
   local -a attachment_args=()
-  attachment_lines=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n') || return
 
   while IFS= read -r attachment; do
     [[ -n "$attachment" ]] || continue
@@ -305,18 +306,18 @@ email_compose_draft() {
     fi
 
     attachment_args+=("--attach=$attachment")
-  done <<< "$attachment_lines"
+  done <<< "$attachment_paths"
 
   python3 -B "$EMAILS_LIB_DIR/compose_message.py" \
-    --config "$CONFIG_FILE" --account "$ACCOUNT" --from "$ACCOUNT_FROM" \
-    --subtype "$subtype" --signing "$signing" \
+    --config "$config" --account "$account" \
     ${attachment_args[@]+"${attachment_args[@]}"} "$@" > "$draft"
 }
 
 email_submit_draft() {
-  local draft="$1" receipt
+  local binary="$1" config="$2" account="$3" draft="$4"
+  local receipt
 
-  if ! receipt=$(emails_himalaya --json message send "$draft"); then
+  if ! receipt=$(email_run_himalaya "$binary" "$config" "$account" --json message send "$draft"); then
     printf '%s\n' "$receipt" >&2
     email_fail 'Error: Send did not report full success. Check delivery before retrying.'
     return 1
@@ -331,12 +332,13 @@ email_submit_draft() {
 
 # Complete composition before starting SMTP. Never retry a partial send receipt.
 email_send_message() (
-  set -o pipefail
-  local draft
+  local binary="$1" config="$2" account="$3" attachment_paths="$4"
+  shift 4
 
+  local draft
   draft=$(mktemp "${TMPDIR:-/tmp}/emails-draft.XXXXXX") || return
   trap 'rm -f -- "$draft"' EXIT
 
-  email_compose_draft "$draft" "$@" || return
-  email_submit_draft "$draft"
+  email_compose_draft "$draft" "$config" "$account" "$attachment_paths" "$@" || return
+  email_submit_draft "$binary" "$config" "$account" "$draft"
 )
