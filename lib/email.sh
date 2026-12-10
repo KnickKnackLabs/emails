@@ -10,7 +10,6 @@
 #
 # Usage: source "$MISE_CONFIG_ROOT/lib/email.sh"
 
-export RUST_LOG=error
 HIMALAYA_BIN="${HIMALAYA:-himalaya}"
 EMAILS_LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
@@ -161,7 +160,7 @@ email_default_accounts() {
 }
 
 email_choose_account() {
-  local requested="${usage_account:-${EMAILS_ACCOUNT:-}}"
+  local requested="${1:-${EMAILS_ACCOUNT:-}}"
   local accounts defaults account_count default_count first_account
 
   if [[ ! -f "$CONFIG_FILE" ]]; then
@@ -236,21 +235,32 @@ EOF
   return 1
 }
 
+email_load_account() {
+  ACCOUNT="$(email_choose_account "${1:-}")" || return 1
+
+  ACCOUNT_EMAIL="$(email_account_field "$ACCOUNT" email)" || return 1
+  if [[ -z "$ACCOUNT_EMAIL" ]]; then
+    email_fail "Email account '$ACCOUNT' is missing an email field in $CONFIG_FILE"
+    return 1
+  fi
+
+  ACCOUNT_DISPLAY_NAME="$(email_account_field "$ACCOUNT" display-name)" || return 1
+  if ! ACCOUNT_FROM="$(email_format_mailbox "$ACCOUNT_EMAIL" "$ACCOUNT_DISPLAY_NAME")"; then
+    email_fail "Email account '$ACCOUNT' has an invalid display-name in $CONFIG_FILE"
+    return 1
+  fi
+
+  ACCOUNT_DOWNLOADS_DIR="$(email_account_field "$ACCOUNT" downloads-dir)" || return 1
+  if [[ -z "$ACCOUNT_DOWNLOADS_DIR" ]]; then
+    ACCOUNT_DOWNLOADS_DIR="$CONFIG_DIR/downloads/$ACCOUNT"
+  fi
+}
+
 if [[ "${EMAILS_NO_ACCOUNT_RESOLUTION:-0}" = "1" ]]; then
   return 0 2>/dev/null || exit 0
 fi
 
-ACCOUNT="$(email_choose_account)" || return 1 2>/dev/null || exit 1
-ACCOUNT_EMAIL="$(email_account_field "$ACCOUNT" email)"
-if [[ -z "$ACCOUNT_EMAIL" ]]; then
-  email_fail "Email account '$ACCOUNT' is missing an email field in $CONFIG_FILE"
-fi
-ACCOUNT_DISPLAY_NAME="$(email_account_field "$ACCOUNT" display-name)"
-ACCOUNT_FROM="$(email_format_mailbox "$ACCOUNT_EMAIL" "$ACCOUNT_DISPLAY_NAME")" || email_fail "Email account '$ACCOUNT' has an invalid display-name in $CONFIG_FILE"
-ACCOUNT_DOWNLOADS_DIR="$(email_account_field "$ACCOUNT" downloads-dir)"
-if [[ -z "$ACCOUNT_DOWNLOADS_DIR" ]]; then
-  ACCOUNT_DOWNLOADS_DIR="$CONFIG_DIR/downloads/$ACCOUNT"
-fi
+email_load_account "${usage_account:-}" || return 1 2>/dev/null || exit 1
 
 emails_himalaya() {
   python3 -B "$EMAILS_LIB_DIR/himalaya_config.py" \

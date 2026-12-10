@@ -1,27 +1,87 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S uv run python
+# fmt: off
 #MISE description="Delete email message(s) (moves to Trash)"
+#MISE dir="{{config_root}}"
 #USAGE arg "[ids]" var=#true default="" help="Message ID(s) to delete"
 #USAGE flag "--all" default=#false help="Delete all messages in folder"
 #USAGE flag "--permanent" default=#false help="Permanently delete the selected messages"
 #USAGE flag "-f --folder <folder>" default="INBOX" help="Folder to operate on (default: INBOX)"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run delete 42 43" header="Move messages to Trash"
+# fmt: on
 
-set -euo pipefail
-source "$MISE_CONFIG_ROOT/lib/email.sh"
+import os
+import shlex
+import sys
 
-ARGS=()
-[[ "${usage_all:-false}" != true ]] || ARGS+=(--all)
-[[ "${usage_permanent:-false}" != true ]] || ARGS+=(--permanent)
+from account_context import resolve_account
+from delete_messages import MailboxDeletion
 
-IDS=()
-if [[ -n "${usage_ids:-}" ]]; then
-  ID_LINES=$(printf '%s' "$usage_ids" | xargs printf '%s\n')
-  while IFS= read -r id; do
-    [[ -z "$id" ]] || IDS+=("$id")
-  done <<< "$ID_LINES"
-fi
 
-exec python3 -B "$MISE_CONFIG_ROOT/lib/delete_messages.py" \
-  --binary "$HIMALAYA_BIN" --config "$CONFIG_FILE" --account "$ACCOUNT" \
-  --folder "${usage_folder:-INBOX}" ${ARGS[@]+"${ARGS[@]}"} -- ${IDS[@]+"${IDS[@]}"}
+class UsageError(ValueError):
+    pass
+
+
+def parse_selection(raw_ids, *, all_messages):
+    ids = [value for value in shlex.split(raw_ids) if value]
+
+    if all_messages:
+        if ids:
+            raise UsageError("Error: choose explicit IDs or all, not both")
+        return None  # Resolve the full selection in the mailbox session.
+
+    if not ids:
+        raise UsageError("Usage: emails delete <id> [id...] or emails delete --all")
+
+    return ids
+
+
+def delete_selection(account, folder, selection, *, permanent):
+    deletion = MailboxDeletion.from_config(account.binary, account.name, account.config)
+
+    with deletion.select(
+        folder, permanent=permanent, requested_ids=selection or ()
+    ) as mailbox:
+        ids = mailbox.snapshot() if selection is None else selection
+        if ids:
+            mailbox.execute(ids)
+
+    return len(ids)
+
+
+def describe_deletion(folder, count, *, permanent):
+    if not count:
+        return f"{folder} is empty"
+
+    if permanent:
+        return f"Permanently deleted {count} message(s) from {folder}"
+
+    return f"Moved {count} message(s) to Trash"
+
+
+def main():
+    folder = os.environ.get("usage_folder") or "INBOX"
+    permanent = os.environ.get("usage_permanent") == "true"
+
+    try:
+        account = resolve_account(os.environ.get("usage_account", ""))
+        selection = parse_selection(
+            os.environ.get("usage_ids", ""),
+            all_messages=os.environ.get("usage_all") == "true",
+        )
+        count = delete_selection(account, folder, selection, permanent=permanent)
+
+    except UsageError as error:
+        print(error, file=sys.stderr)
+        return 2
+
+    except (ValueError, OSError, KeyError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    print(describe_deletion(folder, count, permanent=permanent))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

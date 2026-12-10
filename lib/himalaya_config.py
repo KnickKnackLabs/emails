@@ -128,12 +128,13 @@ def himalaya_command(binary, name, account, *command):
         config = Path(directory) / "account.toml"
         with open(config, "x", encoding="utf-8", opener=private_file) as out:
             out.write(projected)
-        yield [binary, "-c", str(config), "-a", name, *command]
+        argv = [binary, "-c", str(config), "-a", name, *command]
+        yield argv, {**os.environ, "RUST_LOG": "error"}
 
 
 def run_himalaya(binary, name, account, command, **options):
-    with himalaya_command(binary, name, account, *command) as argv:
-        return subprocess.run(argv, check=False, **options)
+    with himalaya_command(binary, name, account, *command) as (argv, environment):
+        return subprocess.run(argv, check=False, env=environment, **options)
 
 
 def main():

@@ -1,16 +1,62 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S uv run python
+# fmt: off
 #MISE description="Permanently delete all messages in a folder"
+#MISE dir="{{config_root}}"
 #USAGE arg "[folder]" default="Trash" help="Folder to purge (default: Trash)"
 #USAGE flag "--force" default=#false help="Skip confirmation prompt"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run purge Trash" header="Purge a folder with confirmation"
+# fmt: on
 
-set -euo pipefail
-source "$MISE_CONFIG_ROOT/lib/email.sh"
+import os
+import sys
 
-ARGS=()
-[[ "${usage_force:-false}" != true ]] || ARGS+=(--force)
+from account_context import resolve_account
+from delete_messages import MailboxDeletion
 
-exec python3 -B "$MISE_CONFIG_ROOT/lib/delete_messages.py" \
-  --binary "$HIMALAYA_BIN" --config "$CONFIG_FILE" --account "$ACCOUNT" \
-  --folder "${usage_folder:-Trash}" --purge ${ARGS[@]+"${ARGS[@]}"}
+
+def confirm_purge(folder, count):
+    print(f"This will permanently delete {count} message(s) from {folder}.")
+    if input("Continue? [y/N] ") not in ("y", "Y"):
+        raise ValueError("Aborted")
+
+
+def purge_mailbox(account, folder, *, force):
+    deletion = MailboxDeletion.from_config(account.binary, account.name, account.config)
+
+    with deletion.select(folder, permanent=True) as mailbox:
+        ids = mailbox.snapshot()
+        if not ids:
+            return 0
+
+        # Keep the session that produced the snapshot open through the prompt.
+        if not force:
+            confirm_purge(folder, len(ids))
+
+        mailbox.execute(ids)
+
+    return len(ids)
+
+
+def main():
+    folder = os.environ.get("usage_folder") or "Trash"
+    force = os.environ.get("usage_force") == "true"
+
+    try:
+        account = resolve_account(os.environ.get("usage_account", ""))
+        count = purge_mailbox(account, folder, force=force)
+
+    except (ValueError, OSError, KeyError, EOFError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+    if count:
+        print(f"Purged {count} message(s) from {folder}")
+    else:
+        print(f"{folder} is empty")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

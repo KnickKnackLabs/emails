@@ -1,13 +1,12 @@
-import io
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
-from delete_messages import DeleteError, MailboxDeletion, main, validate_uids
+from delete_messages import DeleteError, MailboxDeletion, validate_uids
 
 
 class DeletionValidationTests(unittest.TestCase):
@@ -41,19 +40,17 @@ email = "test@example.invalid"
 maildir.root = "{maildir}"
 mailbox.alias.trash = "Deleted Items"
 ''')
-            common = ["--binary", os.environ["HIMALAYA_V3_TEST_BINARY"], "--account", "fixture", "--config", str(config)]
-            with patch("sys.argv", ["delete_messages", *common, "--folder", "INBOX", "--permanent", "only-this"]):
-                self.assertEqual(main(), 0)
+            deletion = MailboxDeletion.from_config(os.environ["HIMALAYA_V3_TEST_BINARY"], "fixture", config)
+            with deletion.select("INBOX", permanent=True, requested_ids=["only-this"]) as mailbox:
+                mailbox.execute(["only-this"])
             self.assertFalse((maildir / "new/only-this").exists())
             remaining = maildir / "new/leave-this"
             self.assertTrue(remaining.exists())
 
-            purge = ["delete_messages", *common, "--folder", "trash", "--purge"]
             target = maildir / "Deleted Items/new/also-delete"
-            with patch("sys.argv", purge), patch("sys.stdin", io.StringIO("n\n")):
-                self.assertEqual(main(), 1)
-            self.assertTrue(target.exists())
-            with patch("sys.argv", [*purge, "--force"]):
-                self.assertEqual(main(), 0)
+            with deletion.select("trash", permanent=True) as mailbox:
+                self.assertEqual(mailbox.snapshot(), ["also-delete"])
+                self.assertTrue(target.exists())
+                mailbox.execute(["also-delete"])
             self.assertFalse(target.exists())
             self.assertTrue(remaining.exists())

@@ -71,3 +71,19 @@ setup() {
   # All three should be in Trash
   [[ "$(maildir_count Trash)" -eq 3 ]]
 }
+
+@test "purge: confirmation and force both use the selected account's Trash" {
+  deposit_message --folder Trash --subject "Purge fixture"
+  deposit_message --subject "Leave this alone"
+
+  run emails purge --account "$AGENT" <<< n
+  [[ "$status" -ne 0 ]]
+  [[ "$output" == *"Aborted"* ]]
+  [[ "$(maildir_count Trash)" -eq 1 ]]
+
+  run emails purge --account "$AGENT" --force
+  [[ "$status" -eq 0 ]]
+  [[ "$output" == *"Purged 1 message(s) from Trash"* ]]
+  [[ "$(maildir_count Trash)" -eq 0 ]]
+  [[ "$(maildir_count INBOX)" -eq 1 ]]
+}

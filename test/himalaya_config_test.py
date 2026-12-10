@@ -98,6 +98,7 @@ import os, stat, sys, tomllib
 from pathlib import Path
 assert sys.argv[1] == '-c'
 assert sys.argv[3:] == ['-a', 'work', 'account', 'list']
+assert os.environ['RUST_LOG'] == 'error'
 config = Path(sys.argv[2])
 assert stat.S_IMODE(config.stat().st_mode) == 0o600
 assert stat.S_IMODE(config.parent.stat().st_mode) == 0o700
@@ -109,7 +110,7 @@ sys.exit(3)
             result = subprocess.run([
                 sys.executable, str(lib / "himalaya_config.py"), str(binary), str(config), "work",
                 "--", "account", "list",
-            ], env={**os.environ, "CAPTURE": str(capture)}, check=False)
+            ], env={**os.environ, "CAPTURE": str(capture), "RUST_LOG": "trace"}, check=False)
             self.assertEqual(result.returncode, 3)
             self.assertFalse(Path(capture.read_text()).exists())
             self.assertEqual(config.read_text(), LEGACY)
