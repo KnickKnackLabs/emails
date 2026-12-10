@@ -59,6 +59,10 @@ Avoid:
 - silent password lookup;
 - guessing when multiple accounts have no default.
 
+## Python tasks
+
+`delete` and `purge` are thin Python mise tasks. They run with pinned uv and use the shared `pyproject.toml` and `uv.lock`; do not add per-script dependency metadata. Keep usage parsing at the task boundary and deletion behavior in `lib/delete_messages.py`. The pilot still uses `lib/email.sh` to select an account, and the existing `python3` callers still use the mise Python pin.
+
 ## README workflow
 
 Edit `README.tsx`, then regenerate and check the output:

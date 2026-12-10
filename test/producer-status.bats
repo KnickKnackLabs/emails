@@ -41,9 +41,19 @@ SH
 }
 
 @test "delete: argument parser failure cannot delete partial IDs" {
+  export REAL_UV
+  REAL_UV=$(command -v uv)
+  cat > "$MOCK_BIN/uv" <<'SH'
+#!/usr/bin/env bash
+export usage_ids="42 '"
+exec "$REAL_UV" "$@"
+SH
+  chmod +x "$MOCK_BIN/uv"
+
   run emails delete 42
 
   [[ "$status" -ne 0 ]]
+  [[ "$output" == *'No closing quotation'* ]]
   [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 

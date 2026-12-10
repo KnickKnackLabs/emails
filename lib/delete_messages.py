@@ -218,7 +218,7 @@ def run_deletion(operation, args, source):
     return ids
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True)
     parser.add_argument("--config", required=True, type=Path)
@@ -229,7 +229,7 @@ def main():
     parser.add_argument("--purge", action="store_true")
     parser.add_argument("--force", action="store_true")
     parser.add_argument("ids", nargs="*")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if (args.all or args.purge) and args.ids:
         parser.error("choose explicit IDs or all, not both")
     if not (args.ids or args.all or args.purge):
