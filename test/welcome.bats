@@ -26,7 +26,7 @@ MOCK
 
   run emails welcome
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Status: ✓ configured"* ]]
   [[ "$output" == *"(could not fetch - check connection)"* ]]
   [[ "$output" != *"mock himalaya failure"* ]]

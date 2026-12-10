@@ -10,7 +10,7 @@ source "$MISE_CONFIG_ROOT/lib/email.sh"
 
 ID="$usage_id"
 
-if [ -z "$ID" ]; then
+if [[ -z "$ID" ]]; then
   echo "Usage: emails archive <id>"
   echo ""
   echo "Moves message to Archive folder. Find IDs with: emails list"

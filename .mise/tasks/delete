@@ -11,14 +11,14 @@ set -euo pipefail
 source "$MISE_CONFIG_ROOT/lib/email.sh"
 
 ARGS=()
-[ "${usage_all:-false}" != true ] || ARGS+=(--all)
-[ "${usage_permanent:-false}" != true ] || ARGS+=(--permanent)
+[[ "${usage_all:-false}" != true ]] || ARGS+=(--all)
+[[ "${usage_permanent:-false}" != true ]] || ARGS+=(--permanent)
 
 IDS=()
-if [ -n "${usage_ids:-}" ]; then
+if [[ -n "${usage_ids:-}" ]]; then
   ID_LINES=$(printf '%s' "$usage_ids" | xargs printf '%s\n')
   while IFS= read -r id; do
-    [ -z "$id" ] || IDS+=("$id")
+    [[ -z "$id" ]] || IDS+=("$id")
   done <<< "$ID_LINES"
 fi
 

@@ -24,15 +24,15 @@ if [[ ! "$LIMIT" =~ ^[1-9][0-9]*$ || ! "$PAGE" =~ ^[1-9][0-9]*$ ]]; then
   exit 1
 fi
 
-if [ "$COUNT_ONLY" = true ]; then
-  if [ "$UNREAD" = true ]; then
+if [[ "$COUNT_ONLY" = true ]]; then
+  if [[ "$UNREAD" = true ]]; then
     emails_himalaya --json envelope search -m "$FOLDER" --page-size 0 -- 'is:unread' \
       | jq -e '.envelopes | length'
   else
     emails_himalaya --json envelope list -m "$FOLDER" --page-size 0 \
       | jq -e '.total // (.envelopes | length)'
   fi
-elif [ "$UNREAD" = true ]; then
+elif [[ "$UNREAD" = true ]]; then
   emails_himalaya envelope search -m "$FOLDER" -p "$PAGE" --page-size "$LIMIT" -- 'is:unread'
 else
   emails_himalaya envelope list -m "$FOLDER" -p "$PAGE" --page-size "$LIMIT" --has-attachment

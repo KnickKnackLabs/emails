@@ -18,7 +18,7 @@ write_passing_test() {
 @test "options-only calls use the configured unit-test directory" {
   run emails dev:test:bats --jobs 1 --filter '^status: checks the selected account$'
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'1..1'* ]]
   [[ "$output" == *'ok 1 status: checks the selected account'* ]]
 }
@@ -29,7 +29,7 @@ write_passing_test() {
 
   run emails dev:test:bats --jobs 1 "$target"
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'1..1'* ]]
   [[ "$output" == *'ok 1 explicit target only'* ]]
 }
@@ -38,7 +38,7 @@ write_passing_test() {
   run emails dev:test:bats --jobs 1 test/status.bats \
     --filter '^status: checks the selected account$'
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'1..1'* ]]
   [[ "$output" == *'ok 1 status: checks the selected account'* ]]
 }
@@ -49,7 +49,7 @@ write_passing_test() {
 
   run emails dev:test:bats --jobs 1 "$target"
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'1..1'* ]]
   [[ "$output" == *'ok 1 whitespace target'* ]]
 }
@@ -65,18 +65,18 @@ write_passing_test() {
 $test_keyword "first test runs alone" {
   touch "\$PROBE_DIR/one"
   sleep 0.2
-  [ ! -e "\$PROBE_DIR/two" ]
+  [[ ! -e "\$PROBE_DIR/two" ]]
   rm "\$PROBE_DIR/one"
 }
 $test_keyword "second test runs alone" {
   touch "\$PROBE_DIR/two"
   sleep 0.2
-  [ ! -e "\$PROBE_DIR/one" ]
+  [[ ! -e "\$PROBE_DIR/one" ]]
   rm "\$PROBE_DIR/two"
 }
 BATS
 
   run emails dev:test:bats "$target"
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }

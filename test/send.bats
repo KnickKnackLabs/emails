@@ -15,58 +15,58 @@ sent_body() {
 
 @test "send: fails without arguments" {
   run emails send
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 @test "send: fails with only recipient" {
   run emails send user@example.com
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 @test "send: ignores inherited usage_body when body is omitted" {
   usage_body="This inherited body is long enough to pass validation but must not be used" run emails send user@example.com "Subject"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Message body is required"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: ignores inherited usage_body when only flags are supplied" {
   usage_body="This inherited body is long enough to pass validation but must not be used" run emails send user@example.com "Subject" --html
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Message body is required"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: ignores inherited usage_body_arg when body is omitted" {
   usage_body_arg="This inherited body_arg is long enough to pass validation but must not be used" run emails send user@example.com "Subject"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Message body is required"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: rejects body supplied positionally and with --body" {
   run emails send user@example.com "Subject" "positional body that is long enough to pass validation" -b "flag body that is long enough to pass validation"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"either positionally or with -b/--body"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: rejects short body without --allow-short" {
   run emails send user@example.com "Test Subject" "hi"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"too short"* ]]
 }
 
 @test "send: allows short body with --allow-short" {
   run emails send user@example.com "Test Subject" "hi" --allow-short
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   assert_himalaya_called "message send"
 }
 
 @test "send: sends with sufficient body length" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send user@example.com "Test Subject" "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   assert_himalaya_called "message send"
 }
@@ -74,7 +74,7 @@ sent_body() {
 @test "send: uses account display-name in From header" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send user@example.com "Display name test" "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *'From: "test-agent" <test-agent@ricon.family>'* ]]
 }
@@ -82,7 +82,7 @@ sent_body() {
 @test "send: passes text/plain content type by default" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send user@example.com "Subject" "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 
   [[ "$(himalaya_stdin)" == *"Content-Type: text/plain"* ]]
 }
@@ -90,7 +90,7 @@ sent_body() {
 @test "send: --html flag accepted" {
   local body="<h1>Hello</h1><p>This is an HTML email body that is definitely long enough to pass validation.</p>"
   run emails send user@example.com "Subject" --html "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$(himalaya_stdin)" == *"Content-Type: text/html"* ]]
 }
 
@@ -98,20 +98,20 @@ sent_body() {
   local body_file="$BATS_TEST_TMPDIR/body.txt"
   echo "This is a message body loaded from a file, long enough to pass the minimum length check." > "$body_file"
   run emails send user@example.com "Subject" "$body_file"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   assert_himalaya_called "message send"
 }
 
 @test "send: reads body from stdin" {
   local body="This is a message body piped via stdin that is definitely longer than fifty characters."
   run bash -c 'printf "%s" "$1" | emails send user@example.com "Subject"' _ "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 }
 
 @test "send: --html flag before positionals reads body from stdin" {
   local body="This is an HTML body piped via stdin that is definitely longer than fifty characters."
   run bash -c 'printf "%s" "$1" | emails send --html user@example.com "Subject"' _ "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" != *"too short"* ]]
   [[ "$output" != *"body is required"* ]]
   assert_himalaya_called "message send"
@@ -120,7 +120,7 @@ sent_body() {
 @test "send: rejects missing attachment file" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send user@example.com "Subject" "$body" -a /nonexistent/file.pdf
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Attachment not found"* ]]
 }
 
@@ -129,23 +129,23 @@ sent_body() {
   local attach="$BATS_TEST_TMPDIR/doc.pdf"
   echo "fake pdf" > "$attach"
   run emails send user@example.com "Subject" "$body" -a "$attach"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$(himalaya_stdin)" == *'Content-Disposition: attachment; filename="doc.pdf"'* ]]
 }
 
 @test "send: rejects subject that looks like an email address" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send user@example.com candi@example.com "$body"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"subject looks like an email address"* ]]
   [[ "$output" == *"--cc"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: --to and --subject flags work" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to user@example.com --subject "Explicit flags test" -b "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   assert_himalaya_called "message send"
   mml=$(himalaya_stdin)
@@ -157,7 +157,7 @@ sent_body() {
 @test "send: --to and --subject flags override positionals" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send positional@example.com "Positional subject" --to flag@example.com --subject "Flag subject" "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to flag@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: flag@example.com"* ]]
@@ -167,7 +167,7 @@ sent_body() {
 @test "send: explicit --subject may look like an email address" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to user@example.com --subject candi@example.com -b "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   assert_himalaya_called "message send"
 }
@@ -182,7 +182,7 @@ sent_body() {
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   assert_himalaya_called "message send"
   mml=$(himalaya_stdin)
@@ -202,7 +202,7 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"cc:"* ]]
   [[ "$output" == *"alice@example.com"* ]]
   mml=$(himalaya_stdin)
@@ -219,7 +219,7 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"Subject: candi@example.com"* ]]
@@ -235,7 +235,7 @@ JSON
 }
 JSON
   run emails send --file "$spec" --to flag@example.com --subject "Flag subject"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to flag@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: flag@example.com"* ]]
@@ -254,9 +254,9 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"invalid --file body field"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: --file rejects non-string cc entries" {
@@ -270,14 +270,14 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"invalid --file cc field"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: --file missing file errors" {
   run emails send --file /nonexistent/email.json
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"File not found"* ]]
 }
 
@@ -291,14 +291,14 @@ JSON
 }
 JSON
   run emails send --file "$spec" -b "extra body"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"already provides a body"* ]]
 }
 
 @test "send: multiple --to flags include both recipients in To header" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to alice@example.com --to bob@example.com --subject "Multiple TO test" -b "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to alice@example.com, bob@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: alice@example.com, bob@example.com"* ]]
@@ -307,14 +307,14 @@ JSON
 @test "send: multiple --to flags show all recipients in output" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to first@example.com --to second@example.com --subject "Output test" -b "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to first@example.com, second@example.com"* ]]
 }
 
 @test "send: single --to flag still works" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to user@example.com --subject "Single TO test" -b "$body"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   [[ "$output" != *","* ]]
   mml=$(himalaya_stdin)
@@ -331,7 +331,7 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to alice@example.com, bob@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: alice@example.com, bob@example.com"* ]]
@@ -347,7 +347,7 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to user@example.com"* ]]
   mml=$(himalaya_stdin)
   [[ "$mml" == *"To: user@example.com"* ]]
@@ -363,9 +363,9 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"invalid --file to field"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: --file JSON rejects non-string non-array to" {
@@ -378,9 +378,9 @@ JSON
 }
 JSON
   run emails send --file "$spec"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"invalid --file to field"* ]]
-  [ ! -s "$MOCK_HIMALAYA_CALLS" ]
+  [[ ! -s "$MOCK_HIMALAYA_CALLS" ]]
 }
 
 @test "send: fails without email config" {
@@ -389,6 +389,6 @@ JSON
 
   run emails send user@example.com "Subject" "$body"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Email config not found"* ]]
 }

@@ -8,7 +8,7 @@ set -euo pipefail
 EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$MISE_CONFIG_ROOT/lib/email.sh"
 ACCOUNT_NAME="$usage_account"
 
-if [ ! -f "$CONFIG_FILE" ] || ! email_account_exists "$ACCOUNT_NAME"; then
+if [[ ! -f "$CONFIG_FILE" ]] || ! email_account_exists "$ACCOUNT_NAME"; then
   echo "Email account not configured: $ACCOUNT_NAME" >&2
   exit 1
 fi

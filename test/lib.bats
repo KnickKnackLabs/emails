@@ -34,8 +34,8 @@ EOF
     email_default_accounts
   '
 
-  [ "$status" -eq 42 ]
-  [ -z "$output" ]
+  [[ "$status" -eq 42 ]]
+  [[ -z "$output" ]]
 }
 
 @test "lib: empty config has a successful empty account enumeration" {
@@ -46,8 +46,8 @@ EOF
     email_default_accounts
   '
 
-  [ "$status" -eq 0 ]
-  [ -z "$output" ]
+  [[ "$status" -eq 0 ]]
+  [[ -z "$output" ]]
 }
 
 @test "lib: resolves the only configured account without default" {
@@ -58,24 +58,24 @@ email = "person@example.test"
 EOF
 
   run bash -c 'source "$REPO_DIR/lib/email.sh" && printf "%s|%s" "$ACCOUNT" "$ACCOUNT_EMAIL"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "personal|person@example.test" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "personal|person@example.test" ]]
 }
 
 @test "lib: resolves default account when multiple accounts exist" {
   write_config
 
   run bash -c 'source "$REPO_DIR/lib/email.sh" && printf "%s|%s" "$ACCOUNT" "$ACCOUNT_EMAIL"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "kkl|c0da@knacklabs.co" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "kkl|c0da@knacklabs.co" ]]
 }
 
 @test "lib: EMAILS_ACCOUNT selects account" {
   write_config
 
   run bash -c 'EMAILS_ACCOUNT=personal source "$REPO_DIR/lib/email.sh" && printf "%s|%s|%s" "$ACCOUNT" "$ACCOUNT_EMAIL" "$ACCOUNT_DOWNLOADS_DIR"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "personal|person@example.test|/tmp/personal-downloads" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "personal|person@example.test|/tmp/personal-downloads" ]]
 }
 
 @test "lib: ignores nested account tables" {
@@ -91,8 +91,8 @@ host = "smtp.example.test"
 EOF
 
   run bash -c 'source "$REPO_DIR/lib/email.sh" && printf "%s|%s" "$ACCOUNT" "$ACCOUNT_EMAIL"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "personal|person@example.test" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "personal|person@example.test" ]]
 }
 
 @test "lib: fails when multiple accounts have no default" {
@@ -107,7 +107,7 @@ email = "c0da@knacklabs.co"
 EOF
 
   run bash -c 'source "$REPO_DIR/lib/email.sh"'
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Multiple email accounts configured and no default is set"* ]]
 }
 
@@ -115,7 +115,7 @@ EOF
   rm -f "$HIMALAYA_CONFIG"
 
   run bash -c 'source "$REPO_DIR/lib/email.sh"'
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Email config not found"* ]]
 }
 
@@ -123,6 +123,6 @@ EOF
   write_config
 
   run bash -c 'source "$REPO_DIR/lib/email.sh" && echo "PASS=${PASS:-empty}"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "PASS=empty" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "PASS=empty" ]]
 }

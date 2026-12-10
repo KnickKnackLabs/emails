@@ -11,18 +11,18 @@ EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$MISE_CONFIG_ROOT/lib/email.sh"
 ACCOUNT_NAME="${usage_account:-}"
 CLEAR="${usage_clear:-false}"
 
-if [ ! -f "$CONFIG_FILE" ]; then
+if [[ ! -f "$CONFIG_FILE" ]]; then
   echo "Email config not found: $CONFIG_FILE" >&2
   exit 1
 fi
 
-if [ "$CLEAR" = "true" ]; then
-  if [ -n "$ACCOUNT_NAME" ]; then
+if [[ "$CLEAR" = "true" ]]; then
+  if [[ -n "$ACCOUNT_NAME" ]]; then
     echo "ERROR: provide either an account or --clear, not both" >&2
     exit 1
   fi
 else
-  if [ -z "$ACCOUNT_NAME" ]; then
+  if [[ -z "$ACCOUNT_NAME" ]]; then
     echo "Usage: emails account default <account>" >&2
     echo "       emails account default --clear" >&2
     exit 1
@@ -71,7 +71,7 @@ AWK
 mv "$tmp" "$CONFIG_FILE"
 chmod 600 "$CONFIG_FILE"
 
-if [ "$CLEAR" = "true" ]; then
+if [[ "$CLEAR" = "true" ]]; then
   echo "Cleared default email account"
 else
   echo "Default email account set to: $ACCOUNT_NAME"

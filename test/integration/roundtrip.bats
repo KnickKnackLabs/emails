@@ -14,22 +14,22 @@ setup() {
 
   # List — message appears in INBOX (via fake sendmail delivery)
   run emails list
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Round trip test"* ]]
 
   # Get the ID
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || fail "no message found after send"
+  [[ -n "$id" ]] || fail "no message found after send"
 
   # Read
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"full lifecycle"* ]]
 
   # Delete (move to Trash)
   run emails delete "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 
   # Verify: gone from INBOX
   run emails list
@@ -74,5 +74,5 @@ setup() {
   emails delete "$first_id"
 
   # One remains in INBOX
-  [ "$(maildir_count INBOX)" -eq 1 ]
+  [[ "$(maildir_count INBOX)" -eq 1 ]]
 }

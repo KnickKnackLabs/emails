@@ -8,7 +8,7 @@
 #   - emails()            — runs emails tasks via mise with test config
 #   - MAILDIR_ROOT        — path to the test maildir
 
-if [ -z "${REPO_DIR:-}" ]; then
+if [[ -z "${REPO_DIR:-}" ]]; then
   REPO_DIR="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
   export REPO_DIR
 fi
@@ -39,11 +39,11 @@ setup_maildir() {
   python3 -B "$REPO_DIR/test/smtp_sink.py" "$MAILDIR_ROOT/INBOX" "$port_file" 3>&- &
   SMTP_SINK_PID=$!
   for attempt in {1..50}; do
-    [ ! -s "$port_file" ] || break
+    [[ ! -s "$port_file" ]] || break
     kill -0 "$SMTP_SINK_PID" || return 1
     sleep 0.02
   done
-  [ -s "$port_file" ] || return 1
+  [[ -s "$port_file" ]] || return 1
 
   # No legacy fields here: probes can also call stock Himalaya directly.
   export HIMALAYA_CONFIG="$BATS_TEST_TMPDIR/himalaya-config.toml"
@@ -67,9 +67,9 @@ EOF
 }
 
 teardown() {
-  if [ -n "${SMTP_SINK_PID:-}" ]; then
+  if [[ -n "${SMTP_SINK_PID:-}" ]]; then
     kill "$SMTP_SINK_PID"
-    wait "$SMTP_SINK_PID" || [ "$?" -eq 143 ]
+    wait "$SMTP_SINK_PID" || [[ "$?" -eq 143 ]]
   fi
 }
 
@@ -86,7 +86,7 @@ deposit_message() {
   local date=""
   local signed=false
 
-  while [ $# -gt 0 ]; do
+  while [[ $# -gt 0 ]]; do
     case "$1" in
       --folder)  folder="$2"; shift 2 ;;
       --from)    from="$2"; shift 2 ;;
@@ -100,8 +100,8 @@ deposit_message() {
     esac
   done
 
-  [ -z "$message_id" ] && message_id="<$(date +%s).$RANDOM@test>"
-  [ -z "$date" ] && date="$(date -R 2>/dev/null || date '+%a, %d %b %Y %H:%M:%S %z')"
+  [[ -z "$message_id" ]] && message_id="<$(date +%s).$RANDOM@test>"
+  [[ -z "$date" ]] && date="$(date -R 2>/dev/null || date '+%a, %d %b %Y %H:%M:%S %z')"
 
   local filename
   filename="$(date +%s).${RANDOM}.$$:2,"
@@ -153,7 +153,7 @@ setup_mock_gpg() {
   export GPG_MOCK_RESPONSE_FILE="$BATS_TEST_TMPDIR/gpg-mock-response"
   cat > "$mock_bin/gpg" << 'MOCK'
 #!/usr/bin/env bash
-if [ -f "$GPG_MOCK_RESPONSE_FILE" ] && [ -s "$GPG_MOCK_RESPONSE_FILE" ]; then
+if [[ -f "$GPG_MOCK_RESPONSE_FILE" ]] && [[ -s "$GPG_MOCK_RESPONSE_FILE" ]]; then
   printf '[GNUPG:] VALIDSIG test-fingerprint\n'
   printf '[GNUPG:] GOODSIG test-key %s\n' "$(< "$GPG_MOCK_RESPONSE_FILE")"
   exit 0

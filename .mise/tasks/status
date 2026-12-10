@@ -22,7 +22,7 @@ if ! command -v "$HIMALAYA_BIN" &> /dev/null; then
 fi
 echo "Himalaya installed: ✓"
 
-if [ ! -f "$CONFIG_FILE" ]; then
+if [[ ! -f "$CONFIG_FILE" ]]; then
   echo "Config exists: ✗"
   echo ""
   echo "Create one with: emails account setup <account> --address <address> --imap-host <imap-host> --smtp-host <smtp-host> --password-stdin"
@@ -31,20 +31,20 @@ fi
 echo "Config exists: ✓"
 
 accounts="$(email_account_names)"
-if [ -z "$accounts" ]; then
+if [[ -z "$accounts" ]]; then
   echo "Accounts configured: ✗"
   exit 1
 fi
 
 echo "Accounts configured:"
 while IFS= read -r account; do
-  [ -n "$account" ] || continue
+  [[ -n "$account" ]] || continue
   email="$(email_account_field "$account" email)"
   default="$(email_account_field "$account" default)"
   sign_cmd="$(email_account_field "$account" pgp.sign-cmd)"
   marker=""
-  [ "$default" = "true" ] && marker=" default"
-  [ -n "$sign_cmd" ] && gpg="gpg" || gpg="no-gpg"
+  [[ "$default" = "true" ]] && marker=" default"
+  [[ -n "$sign_cmd" ]] && gpg="gpg" || gpg="no-gpg"
   echo "  - $account <$email> ($gpg$marker)"
 done <<< "$accounts"
 

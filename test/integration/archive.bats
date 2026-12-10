@@ -14,7 +14,7 @@ setup() {
   id=$(latest_envelope_id)
 
   run emails archive "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Archived"* ]]
 
   # Gone from INBOX

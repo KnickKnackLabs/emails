@@ -10,12 +10,12 @@ EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$MISE_CONFIG_ROOT/lib/email.sh"
 ACCOUNT_NAME="$usage_account"
 LOCAL_USER="${usage_local_user:-}"
 
-if [ -z "$LOCAL_USER" ]; then
+if [[ -z "$LOCAL_USER" ]]; then
   echo "ERROR: --local-user is required" >&2
   exit 1
 fi
 email_validate_gpg_local_user "$LOCAL_USER" || exit 1
-if [ ! -f "$CONFIG_FILE" ] || ! email_account_exists "$ACCOUNT_NAME"; then
+if [[ ! -f "$CONFIG_FILE" ]] || ! email_account_exists "$ACCOUNT_NAME"; then
   echo "Email account not configured: $ACCOUNT_NAME" >&2
   exit 1
 fi

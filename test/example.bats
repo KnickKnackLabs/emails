@@ -10,7 +10,7 @@ setup() {
 
 @test "example: lists available examples" {
   run emails example
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Available email examples"* ]]
   [[ "$output" == *"business-letter"* ]]
   [[ "$output" == *"session-report"* ]]
@@ -19,7 +19,7 @@ setup() {
 
 @test "example: emits business-letter TSX that composes" {
   run emails example business-letter
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Business letter example"* ]]
   [[ "$output" == *"Your Company"* ]]
   [[ "$output" == *"Agent-assisted software and operations"* ]]
@@ -28,7 +28,7 @@ setup() {
   printf '%s\n' "$output" > "$example_file"
 
   run emails compose "$example_file"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"<!doctype html>"* ]]
   [[ "$output" == *"width=\"860\""* ]]
   [[ "$output" == *"Your Company"* ]]
@@ -38,7 +38,7 @@ setup() {
 
 @test "example: rejects unknown example" {
   run emails example nope
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"unknown example: nope"* ]]
   [[ "$output" == *"business-letter"* ]]
 }

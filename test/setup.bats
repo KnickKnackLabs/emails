@@ -28,7 +28,7 @@ setup_account() {
 @test "setup: deprecated wrapper points to account setup" {
   run emails setup c0da
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"emails setup is deprecated"* ]]
   [[ "$output" == *"emails account setup personal"* ]]
 }
@@ -36,7 +36,7 @@ setup_account() {
 @test "account setup: configures explicit account without implicit default or GPG" {
   run setup_account personal c0da@ricon.family
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Email account configured: personal"* ]]
   [[ "$output" == *"Default: no"* ]]
   [[ "$output" == *"GPG:     disabled"* ]]
@@ -50,7 +50,7 @@ setup_account() {
 @test "account setup: can set default and enable account GPG" {
   run setup_account kkl c0da@knacklabs.co --set-default --gpg-local-user c0da@knacklabs.co
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Default: yes"* ]]
   [[ "$output" == *"GPG:     enabled (c0da@knacklabs.co)"* ]]
   grep -qF '[accounts.kkl]' "$HIMALAYA_CONFIG"
@@ -64,7 +64,7 @@ setup_account() {
 
   run setup_account kkl c0da@knacklabs.co --set-default
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   awk '
     $0 == "[accounts.personal]" { in_personal = 1; in_kkl = 0 }
     $0 == "[accounts.kkl]" { in_personal = 0; in_kkl = 1 }
@@ -77,28 +77,28 @@ setup_account() {
 @test "account setup: rejects dotted account names" {
   run setup_account personal.home c0da@ricon.family
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"account name must contain only letters, numbers, underscore, or dash"* ]]
 }
 
 @test "account setup: rejects non-numeric ports" {
   run setup_account personal c0da@ricon.family --imap-port not-a-port
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"--imap-port must be numeric"* ]]
 }
 
 @test "account setup: rejects newline/control characters in generated TOML strings" {
   run bash -c 'printf "line1\nline2" | emails account:setup personal --address c0da@ricon.family --imap-host mail.example.test --smtp-host smtp.example.test --password-stdin'
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"password must not contain control characters or newlines"* ]]
 }
 
 @test "account setup: rejects unsafe GPG local-user selectors" {
   run setup_account personal c0da@ricon.family --gpg-local-user "bad' ; touch /tmp/emails-pwn ; echo '"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"--gpg-local-user may contain only"* ]]
 }
 
@@ -108,7 +108,7 @@ setup_account() {
     --imap-host mail.example.test \
     --smtp-host smtp.example.test
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"choose exactly one of --password-stdin or --credentials-stdin"* ]]
 }
 
@@ -116,7 +116,7 @@ setup_account() {
   export TEST_CREDENTIALS='{"imap":{"username":"reader","password":"incoming-secret"},"smtp":{"username":"sender","password":"outgoing-secret"}}'
   run bash -c 'printf "%s" "$TEST_CREDENTIALS" | emails account:setup work --address work@example.test --imap-host imap.example.test --smtp-host smtp.example.test --credentials-stdin --imap-encryption starttls --smtp-encryption tls --gpg-fingerprint 1234567890ABCDEF1234567890ABCDEF12345678'
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   grep -Fx 'backend.login = "reader"' "$HIMALAYA_CONFIG"
   grep -Fx 'backend.auth.raw = "incoming-secret"' "$HIMALAYA_CONFIG"
   grep -Fx 'message.send.backend.login = "sender"' "$HIMALAYA_CONFIG"
@@ -130,9 +130,9 @@ setup_account() {
 @test "account setup: malformed credential JSON fails without writing or leaking" {
   run bash -c 'printf "%s" "incoming-secret-not-json" | emails account:setup work --address work@example.test --imap-host imap.example.test --smtp-host smtp.example.test --credentials-stdin'
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" != *incoming-secret-not-json* ]]
-  [ ! -e "$HIMALAYA_CONFIG" ]
+  [[ ! -e "$HIMALAYA_CONFIG" ]]
 }
 
 @test "account setup: incomplete and control-bearing credential bundles fail closed" {
@@ -140,26 +140,26 @@ setup_account() {
     export TEST_CREDENTIALS="$credentials"
     run bash -c 'printf "%s" "$TEST_CREDENTIALS" | emails account:setup work --address work@example.test --imap-host imap.example.test --smtp-host smtp.example.test --credentials-stdin'
 
-    [ "$status" -ne 0 ]
-    [ ! -e "$HIMALAYA_CONFIG" ]
+    [[ "$status" -ne 0 ]]
+    [[ ! -e "$HIMALAYA_CONFIG" ]]
   done
 }
 
 @test "account setup: rejects conflicting credential inputs" {
   run bash -c 'printf secret | emails account:setup work --address work@example.test --imap-host imap.example.test --smtp-host smtp.example.test --credentials-stdin --password-stdin'
 
-  [ "$status" -ne 0 ]
-  [ ! -e "$HIMALAYA_CONFIG" ]
+  [[ "$status" -ne 0 ]]
+  [[ ! -e "$HIMALAYA_CONFIG" ]]
 }
 
 @test "account setup: rejects incomplete fingerprints and unsupported encryption" {
   run setup_account work work@example.test --gpg-fingerprint 12345678
-  [ "$status" -ne 0 ]
-  [ ! -e "$HIMALAYA_CONFIG" ]
+  [[ "$status" -ne 0 ]]
+  [[ ! -e "$HIMALAYA_CONFIG" ]]
 
   run setup_account work work@example.test --imap-encryption none
-  [ "$status" -ne 0 ]
-  [ ! -e "$HIMALAYA_CONFIG" ]
+  [[ "$status" -ne 0 ]]
+  [[ ! -e "$HIMALAYA_CONFIG" ]]
 }
 
 @test "account default: ignores nested account tables" {
@@ -177,7 +177,7 @@ EOF
 
   run emails account:default personal
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   awk '
     $0 == "[accounts.personal]" { section = "personal"; next }
     $0 == "[accounts.personal.backend]" { section = "backend"; next }
@@ -195,7 +195,7 @@ EOF
 
   run emails account:default kkl
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Default email account set to: kkl"* ]]
   awk '
     $0 == "[accounts.personal]" { in_personal = 1; in_kkl = 0 }
@@ -211,7 +211,7 @@ EOF
 
   run emails account:gpg:enable personal --local-user "bad' ; touch /tmp/emails-pwn ; echo '"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"--gpg-local-user may contain only"* ]]
 }
 
@@ -219,16 +219,16 @@ EOF
   setup_account personal c0da@ricon.family >/dev/null
 
   run emails account:gpg:enable personal --local-user c0da@ricon.family
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"GPG signing enabled for personal"* ]]
   grep -qF 'pgp.sign-cmd = "gpg --local-user '\''<c0da@ricon.family>'\'' --sign --quiet --armor"' "$HIMALAYA_CONFIG"
 
   run emails account:gpg:status personal
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"GPG signing: enabled"* ]]
 
   run emails account:gpg:disable personal
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"GPG signing disabled for personal"* ]]
   run ! grep -qF 'pgp.sign-cmd' "$HIMALAYA_CONFIG"
 }

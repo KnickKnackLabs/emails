@@ -54,19 +54,19 @@ json_string_or_array_lines() {
 # applies to subjects resolved from the ambiguous positional slot.
 TOS=()
 TO_COUNT=0
-if [ -n "${usage_to_arg:-}" ]; then
+if [[ -n "${usage_to_arg:-}" ]]; then
   TOS+=("$usage_to_arg")
   TO_COUNT=$((TO_COUNT + 1))
 fi
 SUBJECT="${usage_subject_arg:-}"
 SUBJECT_SOURCE=""
-[ -n "$SUBJECT" ] && SUBJECT_SOURCE="positional"
+[[ -n "$SUBJECT" ]] && SUBJECT_SOURCE="positional"
 
 # --file: load TO/SUBJECT/BODY/CC from a JSON spec
 FILE_BODY=""
 FILE_CC_LINES=""
-if [ -n "${usage_file:-}" ]; then
-  if [ ! -f "$usage_file" ]; then
+if [[ -n "${usage_file:-}" ]]; then
+  if [[ ! -f "$usage_file" ]]; then
     echo "Error: File not found: $usage_file"
     exit 1
   fi
@@ -86,14 +86,14 @@ if [ -n "${usage_file:-}" ]; then
     echo "Error: invalid --file cc field"
     exit 1
   fi
-  if [ -n "$FILE_TO_LINES" ]; then
+  if [[ -n "$FILE_TO_LINES" ]]; then
     TOS=()
     TO_COUNT=0
     while IFS= read -r to; do
-      [ -n "$to" ] && TOS+=("$to") && TO_COUNT=$((TO_COUNT + 1))
+      [[ -n "$to" ]] && TOS+=("$to") && TO_COUNT=$((TO_COUNT + 1))
     done <<< "$FILE_TO_LINES"
   fi
-  if [ -n "$_file_subject" ]; then
+  if [[ -n "$_file_subject" ]]; then
     SUBJECT="$_file_subject"
     SUBJECT_SOURCE="file"
   fi
@@ -103,26 +103,26 @@ _TO_FLAGS=()
 _TO_FCOUNT=0
 TO_LINES=$(printf '%s' "${usage_to:-}" | xargs printf '%s\n')
 while IFS= read -r to; do
-  if [ -n "$to" ]; then
+  if [[ -n "$to" ]]; then
     _TO_FLAGS+=("$to")
     _TO_FCOUNT=$((_TO_FCOUNT + 1))
   fi
 done <<< "$TO_LINES"
-if [ "$_TO_FCOUNT" -gt 0 ]; then
+if [[ "$_TO_FCOUNT" -gt 0 ]]; then
   TOS=(${_TO_FLAGS[@]+"${_TO_FLAGS[@]}"})
   TO_COUNT="$_TO_FCOUNT"
 fi
-if [ -n "${usage_subject:-}" ]; then
+if [[ -n "${usage_subject:-}" ]]; then
   SUBJECT="$usage_subject"
   SUBJECT_SOURCE="flag"
 fi
 
 TO_ADDRS=""
-if [ "$TO_COUNT" -gt 0 ]; then
+if [[ "$TO_COUNT" -gt 0 ]]; then
   TO_ADDRS=$(printf '%s\n' ${TOS[@]+"${TOS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
 fi
 
-if [ -z "$TO_ADDRS" ] || [ -z "$SUBJECT" ]; then
+if [[ -z "$TO_ADDRS" ]] || [[ -z "$SUBJECT" ]]; then
   echo "Usage: emails send --to <to> --subject <subject> [body options]"
   echo ""
   echo "Preferred (explicit flags):"
@@ -152,7 +152,7 @@ fi
 
 # GHL safety check: subject that looks like an email address means two recipients
 # were passed positionally (the original GHL referral incident).
-if [ "$SUBJECT_SOURCE" = "positional" ] && echo "$SUBJECT" | grep -qE '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'; then
+if [[ "$SUBJECT_SOURCE" = "positional" ]] && echo "$SUBJECT" | grep -qE '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'; then
   echo "Error: subject looks like an email address: '$SUBJECT'"
   echo "Did you accidentally pass two recipients positionally?"
   echo "Use --cc for additional recipients:"
@@ -164,38 +164,38 @@ fi
 # --file body and -b/positional are mutually exclusive.
 BODY_ARG="${usage_body_arg:-}"
 BODY_FLAG="${usage_body:-}"
-if [ -n "$FILE_BODY" ] && { [ -n "$BODY_FLAG" ] || [ -n "$BODY_ARG" ]; }; then
+if [[ -n "$FILE_BODY" ]] && { [[ -n "$BODY_FLAG" ]] || [[ -n "$BODY_ARG" ]]; }; then
   echo "Error: --file already provides a body; do not also use -b or a positional body"
   exit 1
 fi
-if [ -n "$BODY_ARG" ] && [ -n "$BODY_FLAG" ]; then
+if [[ -n "$BODY_ARG" ]] && [[ -n "$BODY_FLAG" ]]; then
   echo "Error: Provide message body either positionally or with -b/--body, not both"
   exit 1
 fi
 BODY="${FILE_BODY:-${BODY_FLAG:-$BODY_ARG}}"
-[ "$BODY" = "-" ] && BODY=""
+[[ "$BODY" = "-" ]] && BODY=""
 
 # If BODY looks like a file path and the file exists, read its contents
-if [ -n "$BODY" ] && [ -f "$BODY" ]; then
+if [[ -n "$BODY" ]] && [[ -f "$BODY" ]]; then
   BODY=$(cat "$BODY")
 fi
 
 # If no body arg, read from stdin (piped) or prompt interactively.
-if [ -z "$BODY" ]; then
-  if [ -t 0 ]; then
+if [[ -z "$BODY" ]]; then
+  if [[ -t 0 ]]; then
     echo "Enter message body (Ctrl+D when done):"
   fi
   BODY=$(cat)
 fi
 
-if [ -z "${BODY:-}" ]; then
+if [[ -z "${BODY:-}" ]]; then
   echo "Error: Message body is required"
   exit 1
 fi
 
 # Guard against suspiciously short messages (wrong args, unresolved paths, etc.)
 BODY_LEN=${#BODY}
-if [ "$BODY_LEN" -lt 50 ] && [ "${usage_allow_short:-false}" != "true" ]; then
+if [[ "$BODY_LEN" -lt 50 ]] && [[ "${usage_allow_short:-false}" != "true" ]]; then
   echo "Error: Message body seems too short ($BODY_LEN chars)."
   echo "If intentional, re-run with --allow-short"
   exit 1
@@ -206,28 +206,28 @@ CC_ADDRS=""
 CCS=()
 CC_COUNT=0
 
-if [ -n "$FILE_CC_LINES" ]; then
+if [[ -n "$FILE_CC_LINES" ]]; then
   while IFS= read -r cc; do
-    [ -n "$cc" ] && CCS+=("$cc") && CC_COUNT=$((CC_COUNT + 1))
+    [[ -n "$cc" ]] && CCS+=("$cc") && CC_COUNT=$((CC_COUNT + 1))
   done <<< "$FILE_CC_LINES"
 fi
 
 CC_LINES=$(printf '%s' "${usage_cc:-}" | xargs printf '%s\n')
 while IFS= read -r cc; do
-  if [ -n "$cc" ]; then
+  if [[ -n "$cc" ]]; then
     CCS+=("$cc")
     CC_COUNT=$((CC_COUNT + 1))
   fi
 done <<< "$CC_LINES"
 
-if [ "$CC_COUNT" -gt 0 ]; then
+if [[ "$CC_COUNT" -gt 0 ]]; then
   CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
 fi
 
 printf '%s' "$BODY" | email_send_message \
   "--to=$TO_ADDRS" "--cc=$CC_ADDRS" "--subject=$SUBJECT"
 
-if [ -n "$CC_ADDRS" ]; then
+if [[ -n "$CC_ADDRS" ]]; then
   echo "Sent to $TO_ADDRS (cc: $CC_ADDRS)"
 else
   echo "Sent to $TO_ADDRS"

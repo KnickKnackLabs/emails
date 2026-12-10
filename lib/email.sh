@@ -21,8 +21,8 @@ email_fail() {
 
 find_upward_email_config() {
   local dir="${EMAILS_CALLER_PWD:-$PWD}"
-  while [ -n "$dir" ] && [ "$dir" != "/" ]; do
-    if [ -f "$dir/.emails/himalaya.toml" ]; then
+  while [[ -n "$dir" ]] && [[ "$dir" != "/" ]]; do
+    if [[ -f "$dir/.emails/himalaya.toml" ]]; then
       printf '%s\n' "$dir/.emails/himalaya.toml"
       return 0
     fi
@@ -31,9 +31,9 @@ find_upward_email_config() {
   return 1
 }
 
-if [ -n "${EMAILS_CONFIG:-}" ]; then
+if [[ -n "${EMAILS_CONFIG:-}" ]]; then
   CONFIG_FILE="$EMAILS_CONFIG"
-elif [ -n "${HIMALAYA_CONFIG:-}" ]; then
+elif [[ -n "${HIMALAYA_CONFIG:-}" ]]; then
   CONFIG_FILE="$HIMALAYA_CONFIG"
 elif CONFIG_FILE="$(find_upward_email_config)"; then
   :
@@ -71,7 +71,7 @@ email_validate_port() {
     return 1
   fi
   local port_num=$((10#$port))
-  if [ "$port_num" -lt 1 ] || [ "$port_num" -gt 65535 ]; then
+  if [[ "$port_num" -lt 1 ]] || [[ "$port_num" -gt 65535 ]]; then
     echo "ERROR: $label must be between 1 and 65535" >&2
     return 1
   fi
@@ -99,7 +99,7 @@ email_format_mailbox() {
   local display_name="$2"
   local escaped_display_name
 
-  if [ -z "$display_name" ]; then
+  if [[ -z "$display_name" ]]; then
     printf '%s\n' "$email"
     return 0
   fi
@@ -110,7 +110,7 @@ email_format_mailbox() {
 }
 
 email_account_names() {
-  [ -f "$CONFIG_FILE" ] || return 0
+  [[ -f "$CONFIG_FILE" ]] || return 0
   awk '/^\[accounts\.[A-Za-z0-9_-]+\]$/ {
     name = $0
     sub(/^\[accounts\./, "", name)
@@ -153,8 +153,8 @@ email_default_accounts() {
   local account accounts
   accounts=$(email_account_names) || return
   while IFS= read -r account; do
-    [ -n "$account" ] || continue
-    if [ "$(email_account_field "$account" default)" = "true" ]; then
+    [[ -n "$account" ]] || continue
+    if [[ "$(email_account_field "$account" default)" = "true" ]]; then
       printf '%s\n' "$account"
     fi
   done <<< "$accounts"
@@ -164,7 +164,7 @@ email_choose_account() {
   local requested="${usage_account:-${EMAILS_ACCOUNT:-}}"
   local accounts defaults account_count default_count first_account
 
-  if [ ! -f "$CONFIG_FILE" ]; then
+  if [[ ! -f "$CONFIG_FILE" ]]; then
     cat >&2 <<EOF
 Email config not found.
 Expected: $CONFIG_FILE
@@ -176,7 +176,7 @@ EOF
   fi
 
   accounts="$(email_account_names)" || return
-  if [ -z "$accounts" ]; then
+  if [[ -z "$accounts" ]]; then
     cat >&2 <<EOF
 No email accounts configured in $CONFIG_FILE.
 
@@ -186,7 +186,7 @@ EOF
     return 1
   fi
 
-  if [ -n "$requested" ]; then
+  if [[ -n "$requested" ]]; then
     if email_account_exists "$requested"; then
       printf '%s\n' "$requested"
       return 0
@@ -200,19 +200,19 @@ EOF
   fi
 
   account_count=$(printf '%s\n' "$accounts" | sed '/^$/d' | wc -l | tr -d ' ')
-  if [ "$account_count" -eq 1 ]; then
+  if [[ "$account_count" -eq 1 ]]; then
     printf '%s\n' "$accounts" | sed -n '1p'
     return 0
   fi
 
   defaults="$(email_default_accounts)" || return
   default_count=$(printf '%s\n' "$defaults" | sed '/^$/d' | wc -l | tr -d ' ')
-  if [ "$default_count" -eq 1 ]; then
+  if [[ "$default_count" -eq 1 ]]; then
     printf '%s\n' "$defaults" | sed -n '1p'
     return 0
   fi
 
-  if [ "$default_count" -gt 1 ]; then
+  if [[ "$default_count" -gt 1 ]]; then
     cat >&2 <<EOF
 Multiple email accounts are marked default in $CONFIG_FILE:
 $(printf '%s\n' "$defaults" | sed 's/^/  - /')
@@ -236,19 +236,19 @@ EOF
   return 1
 }
 
-if [ "${EMAILS_NO_ACCOUNT_RESOLUTION:-0}" = "1" ]; then
+if [[ "${EMAILS_NO_ACCOUNT_RESOLUTION:-0}" = "1" ]]; then
   return 0 2>/dev/null || exit 0
 fi
 
 ACCOUNT="$(email_choose_account)" || return 1 2>/dev/null || exit 1
 ACCOUNT_EMAIL="$(email_account_field "$ACCOUNT" email)"
-if [ -z "$ACCOUNT_EMAIL" ]; then
+if [[ -z "$ACCOUNT_EMAIL" ]]; then
   email_fail "Email account '$ACCOUNT' is missing an email field in $CONFIG_FILE"
 fi
 ACCOUNT_DISPLAY_NAME="$(email_account_field "$ACCOUNT" display-name)"
 ACCOUNT_FROM="$(email_format_mailbox "$ACCOUNT_EMAIL" "$ACCOUNT_DISPLAY_NAME")" || email_fail "Email account '$ACCOUNT' has an invalid display-name in $CONFIG_FILE"
 ACCOUNT_DOWNLOADS_DIR="$(email_account_field "$ACCOUNT" downloads-dir)"
-if [ -z "$ACCOUNT_DOWNLOADS_DIR" ]; then
+if [[ -z "$ACCOUNT_DOWNLOADS_DIR" ]]; then
   ACCOUNT_DOWNLOADS_DIR="$CONFIG_DIR/downloads/$ACCOUNT"
 fi
 
@@ -263,21 +263,21 @@ email_send_message() (
   local draft receipt signing=auto subtype=plain attachment attachment_lines
   local -a attachment_args=()
 
-  if [ "${usage_sign:-false}" = true ] && [ "${usage_no_sign:-false}" = true ]; then
+  if [[ "${usage_sign:-false}" = true ]] && [[ "${usage_no_sign:-false}" = true ]]; then
     email_fail 'Error: use either --sign or --no-sign, not both'
     return 1
-  elif [ "${usage_sign:-false}" = true ]; then
+  elif [[ "${usage_sign:-false}" = true ]]; then
     signing=required
-  elif [ "${usage_no_sign:-false}" = true ]; then
+  elif [[ "${usage_no_sign:-false}" = true ]]; then
     signing=disabled
   fi
-  if [ "${usage_html:-false}" = true ]; then
+  if [[ "${usage_html:-false}" = true ]]; then
     subtype=html
   fi
   attachment_lines=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n') || return
   while IFS= read -r attachment; do
-    if [ -n "$attachment" ]; then
-      if [ ! -f "$attachment" ]; then
+    if [[ -n "$attachment" ]]; then
+      if [[ ! -f "$attachment" ]]; then
         email_fail "Error: Attachment not found: $attachment"
         return 1
       fi
