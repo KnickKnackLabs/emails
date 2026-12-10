@@ -10,7 +10,7 @@
 
 ![shell: bash](https://img.shields.io/badge/shell-bash-4EAA25?style=flat&logo=gnubash&logoColor=white)
 [![runtime: mise](https://img.shields.io/badge/runtime-mise-7c3aed?style=flat)](https://mise.jdx.dev)
-![commands: 25](https://img.shields.io/badge/commands-25-blue?style=flat)
+![commands: 24](https://img.shields.io/badge/commands-24-blue?style=flat)
 [![tests: 176 tests](https://img.shields.io/badge/tests-176%20tests-brightgreen?style=flat)](test/)
 ![lints: 19](https://img.shields.io/badge/lints-19-blue?style=flat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](LICENSE)
@@ -188,7 +188,6 @@ The README shows workflows, not a full command catalog. Use `emails <command> --
 | `emails reply`              | Reply to an email message                                       |
 | `emails example`            | Print a starter TSX email example                               |
 | `emails compose`            | Compose an email from a TSX file                                |
-| `emails doctor`             | Check local development setup                                   |
 
 ## Testing
 
@@ -198,11 +197,9 @@ The README shows workflows, not a full command catalog. Use `emails <command> --
 - **Integration tests (36)** — stock Himalaya 3 against local Maildir and loopback SMTP
 
 ```bash
-mise run test
-mise run test-integration
-mise run doctor
-codebase lint "$PWD"
-mise exec -- readme build --check
+mise run dev:test
+mise run dev:lint
+mise run dev:readme:check
 ```
 
 ## Development
@@ -211,11 +208,11 @@ mise exec -- readme build --check
 git clone https://github.com/KnickKnackLabs/emails.git
 cd emails
 mise trust && mise install
-mise run test
-mise run doctor
+mise run dev:test
+mise run dev:doctor
 ```
 
-Requires [himalaya](https://github.com/pimalaya/himalaya). For generated docs, edit `README.tsx` and run `mise exec -- readme build`.
+Requires [himalaya](https://github.com/pimalaya/himalaya). For generated docs, edit `README.tsx` and run `mise run dev:readme:build`.
 
 <br />
 

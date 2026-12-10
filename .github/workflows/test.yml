@@ -34,23 +34,20 @@ jobs:
         run: git diff --check
 
       - name: Run BATS tests
-        run: mise run test
+        run: mise run dev:test:bats
 
       - name: Run integration tests
-        run: mise run test-integration
+        run: mise run dev:test:integration
 
       - name: Run Python unit and protocol tests
-        env:
-          HIMALAYA_V3_TEST_BINARY: himalaya
-        run: mise exec -- python3 -B -m unittest discover -s test -p '*_test.py' -v
+        run: mise run dev:test:python
 
       - name: Run component tests
-        run: bun test src/
+        run: mise run dev:test:components
 
+      # The ci-lint-enforcement rule requires this invocation to be direct.
       - name: Run codebase lints
         run: codebase lint "$PWD"
 
       - name: Check README.md is up to date
-        uses: KnickKnackLabs/readme@v0.3.1
-        with:
-          check: true
+        run: mise run dev:readme:check

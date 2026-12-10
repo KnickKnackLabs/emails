@@ -16,7 +16,7 @@ write_passing_test() {
 }
 
 @test "options-only calls use the configured unit-test directory" {
-  run emails test --jobs 1 --filter '^status: checks the selected account$'
+  run emails dev:test:bats --jobs 1 --filter '^status: checks the selected account$'
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -27,7 +27,7 @@ write_passing_test() {
   local target="$BATS_TEST_TMPDIR/explicit.bats"
   write_passing_test "$target" 'explicit target only'
 
-  run emails test --jobs 1 "$target"
+  run emails dev:test:bats --jobs 1 "$target"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -35,7 +35,7 @@ write_passing_test() {
 }
 
 @test "relative unit-test targets resolve from the repository root" {
-  run emails test --jobs 1 test/status.bats \
+  run emails dev:test:bats --jobs 1 test/status.bats \
     --filter '^status: checks the selected account$'
 
   [ "$status" -eq 0 ]
@@ -47,7 +47,7 @@ write_passing_test() {
   local target="$BATS_TEST_TMPDIR/explicit target/passing test.bats"
   write_passing_test "$target" 'whitespace target'
 
-  run emails test --jobs 1 "$target"
+  run emails dev:test:bats --jobs 1 "$target"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -76,7 +76,7 @@ $test_keyword "second test runs alone" {
 }
 BATS
 
-  run emails test "$target"
+  run emails dev:test:bats "$target"
 
   [ "$status" -eq 0 ]
 }

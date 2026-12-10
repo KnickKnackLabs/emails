@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Run Python unit and protocol tests"
+#MISE dir="{{config_root}}"
+#MISE env={HIMALAYA_V3_TEST_BINARY="himalaya"}
+set -euo pipefail
+
+exec python3 -B -m unittest discover -s test -p '*_test.py' -v
