@@ -28,7 +28,7 @@ console.log(email({ body }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/simple.tsx"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"<!DOCTYPE html>"* ]]
   [[ "$output" == *"<h1"* ]]
   [[ "$output" == *"Hello"* ]]
@@ -55,7 +55,7 @@ console.log(email({ body: <Heading>{values.name}</Heading> }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/args.tsx" --name "Alice"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Alice"* ]]
 }
 
@@ -77,7 +77,7 @@ console.log(email({ body }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/multi.tsx" --item "one" --item "two" --item "three"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"one"* ]]
   [[ "$output" == *"two"* ]]
   [[ "$output" == *"three"* ]]
@@ -92,7 +92,7 @@ console.log(email({ body: "Just plain text.", format: "text" }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/text.tsx"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == "Just plain text." ]]
 }
 
@@ -119,7 +119,7 @@ console.log(email({ body }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/escape.tsx" --title '<script>alert("x")</script> & ok'
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; ok"* ]]
   [[ "$output" != *"<script>"* ]]
   [[ "$output" == *"<strong>trusted</strong>"* ]]
@@ -135,7 +135,7 @@ console.log(email({ body: <Link href={'javascript:alert(1)'}>click</Link> }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/link.tsx"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'href="#"'* ]]
   [[ "$output" != *"javascript:"* ]]
 }
@@ -161,7 +161,7 @@ console.log(email({ body: <Paragraph><UserText value={values.title!} /></Paragra
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/custom.tsx" --title '<script>alert("x")</script> & ok'
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; ok"* ]]
   [[ "$output" != *"<script>"* ]]
 }
@@ -180,7 +180,7 @@ console.log(email({ body: <Card variant="success" title="Done">Details</Card> })
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/card.tsx"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"#f0fdf4"* ]]
   [[ "$output" == *"Done"* ]]
   [[ "$output" == *"Details"* ]]
@@ -202,7 +202,7 @@ console.log(email({ body }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/table.tsx"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"<table"* ]]
   [[ "$output" == *"Alice"* ]]
 }
@@ -213,7 +213,7 @@ TSX
 
 @test "compose: fails on missing file" {
   run emails compose /nonexistent/file.tsx
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"not found"* ]]
 }
 
@@ -227,7 +227,7 @@ console.log(email({ body: <Heading level={'1 onclick="alert(1)' as any}>Bad</Hea
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/bad-heading.tsx"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Heading level must be 1, 2, or 3"* ]]
 }
 
@@ -241,7 +241,7 @@ console.log(email({ body: <Spacer height={'1" onclick="alert(1)' as any} /> }));
 TSX
 
   run emails compose "$BATS_TEST_TMPDIR/bad-spacer.tsx"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Spacer height must be a finite non-negative number"* ]]
 }
 
@@ -254,7 +254,7 @@ TSX
 
   run emails compose "$BATS_TEST_TMPDIR/failure.tsx"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"render failed deliberately"* ]]
   [[ "$output" != *"Internal error: directory mismatch"* ]]
 }
@@ -267,13 +267,13 @@ TSX
 
   run emails compose "$BATS_TEST_TMPDIR/warning.tsx"
 
-  [ "$status" -eq 0 ]
-  [ "$output" = 'rendered successfully' ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = 'rendered successfully' ]]
 }
 
 @test "compose: fails without arguments" {
   run emails compose
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 # ============================================================================
@@ -285,7 +285,7 @@ TSX
     --agent test-agent \
     --shipped "feature: details here" \
     --next "do more stuff"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"test-agent"* ]]
   [[ "$output" == *"feature"* ]]
   [[ "$output" == *"do more stuff"* ]]
@@ -296,7 +296,7 @@ TSX
     --severity warning \
     --title "Disk almost full" \
     --detail "92% used on /dev/sda1"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Disk almost full"* ]]
   [[ "$output" == *"🟡"* ]]
 }
@@ -307,7 +307,7 @@ TSX
     --pr 42 \
     --reviewer alice \
     --summary "big change"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Review request"* ]]
   [[ "$output" == *"alice"* ]]
   [[ "$output" == *"#42"* ]]

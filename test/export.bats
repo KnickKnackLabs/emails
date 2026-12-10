@@ -14,9 +14,9 @@ setup() {
 
   run emails export 42 -d "$BATS_TEST_TMPDIR/exported"
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Exported 1 message(s)"* ]]
-  [ "$(cat "$BATS_TEST_TMPDIR/exported/42.eml")" = "raw exported message" ]
+  [[ "$(cat "$BATS_TEST_TMPDIR/exported/42.eml")" = "raw exported message" ]]
   assert_himalaya_called "message read -m INBOX --raw -- 42"
 }
 
@@ -30,17 +30,17 @@ MOCK
 
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" != *"No messages"* ]]
   ! grep -q 'message read' "$MOCK_HIMALAYA_CALLS"
-  [ ! -e "$BATS_TEST_TMPDIR/exported/42.eml" ]
+  [[ ! -e "$BATS_TEST_TMPDIR/exported/42.eml" ]]
 }
 
 @test "export: successful empty listing is not an error" {
   set_mock_response '{"envelopes":[],"total":0,"nextPage":null,"errors":[]}'
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"No messages to export"* ]]
 }
 
@@ -56,9 +56,9 @@ MOCK
 
   run emails export 42 -d "$BATS_TEST_TMPDIR/exported"
 
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Failed: 42"* ]]
   [[ "$output" == *"Exported 0 message(s)"* ]]
   [[ "$output" == *"Failed to export 1 message(s)"* ]]
-  [ ! -e "$BATS_TEST_TMPDIR/exported/42.eml" ]
+  [[ ! -e "$BATS_TEST_TMPDIR/exported/42.eml" ]]
 }

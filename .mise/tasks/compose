@@ -8,7 +8,7 @@ set -euo pipefail
 
 FILE="${usage_file:-$1}"
 
-if [ -z "$FILE" ]; then
+if [[ -z "$FILE" ]]; then
   echo "Usage: emails compose <file.tsx> [--arg value ...]" >&2
   exit 1
 fi
@@ -19,7 +19,7 @@ if [[ "$FILE" != /* ]]; then
   FILE="${EMAILS_CALLER_PWD:-${CALLER_PWD:-$(pwd)}}/$FILE"
 fi
 
-if [ ! -f "$FILE" ]; then
+if [[ ! -f "$FILE" ]]; then
   echo "Error: file not found: $FILE" >&2
   exit 1
 fi
@@ -45,7 +45,7 @@ CONF
 
 # Parse variadic args for passthrough
 ARGS=()
-if [ -n "${usage_args:-}" ]; then
+if [[ -n "${usage_args:-}" ]]; then
   ARG_LINES=$(printf '%s' "$usage_args" | xargs printf '%s\n')
   while IFS= read -r arg; do
     ARGS+=("$arg")

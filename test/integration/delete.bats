@@ -14,7 +14,7 @@ setup() {
   id=$(latest_envelope_id)
 
   run emails delete "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Moved"* ]]
   [[ "$output" == *"Trash"* ]]
 
@@ -34,7 +34,7 @@ setup() {
   id=$(latest_envelope_id)
 
   run emails delete --permanent "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Permanently deleted"* ]]
 
   # Gone from INBOX
@@ -53,7 +53,7 @@ setup() {
   id=$(latest_envelope_id Trash)
 
   run emails delete -f Trash "$id"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Cannot move Trash"* ]]
 }
 
@@ -63,11 +63,11 @@ setup() {
   deposit_message --subject "Bulk three"
 
   run emails delete --all
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
 
   # INBOX should be empty
-  [ "$(maildir_count INBOX)" -eq 0 ]
+  [[ "$(maildir_count INBOX)" -eq 0 ]]
 
   # All three should be in Trash
-  [ "$(maildir_count Trash)" -eq 3 ]
+  [[ "$(maildir_count Trash)" -eq 3 ]]
 }

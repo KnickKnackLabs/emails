@@ -30,8 +30,8 @@ done <<< "$rendered"
 
 attachments=$(emails_himalaya --json attachment list -m "$FOLDER" -- "$ID")
 parts=$(jq -r '.attachments[] | select(.role == "attachment" and .mime != "application/pgp-signature") | .id' <<< "$attachments")
-if [ -n "$parts" ]; then
-  if [ "${usage_save_attachments:-false}" = true ]; then
+if [[ -n "$parts" ]]; then
+  if [[ "${usage_save_attachments:-false}" = true ]]; then
     mkdir -p "$ACCOUNT_DOWNLOADS_DIR"
     echo 'Attachments:'
     while IFS= read -r part; do

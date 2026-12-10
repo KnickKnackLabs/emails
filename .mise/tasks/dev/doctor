@@ -21,7 +21,7 @@ fail_check() {
   local message="$2"
   local output="${3:-}"
   add_row "$name" "✗" "$message"
-  if [ -n "$output" ]; then
+  if [[ -n "$output" ]]; then
     add_detail "$name failed output:${output//$'\n'/$'\n  '}"
   fi
   failures=$((failures + 1))
@@ -73,7 +73,7 @@ else
   done
 fi
 
-if [ ${#details[@]} -gt 0 ]; then
+if [[ ${#details[@]} -gt 0 ]]; then
   echo ""
   for detail in ${details[@]+"${details[@]}"}; do
     printf '%s\n' "$detail"

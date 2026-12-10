@@ -21,7 +21,7 @@ QUERY=$(printf '%s' "${usage_query:-}" | xargs printf '%s ')
 QUERY=${QUERY% }
 
 get_ids() {
-  if [ -n "$QUERY" ]; then
+  if [[ -n "$QUERY" ]]; then
     emails_himalaya --json envelope search -m "$FOLDER" --page-size 1000 -- "$QUERY"
   else
     emails_himalaya --json envelope list -m "$FOLDER" --page-size 1000
@@ -29,7 +29,7 @@ get_ids() {
 }
 
 debug() {
-  if [ "${DEBUG:-}" = "1" ]; then
+  if [[ "${DEBUG:-}" = "1" ]]; then
     echo "[debug] $*" >&2
   fi
 }
@@ -51,19 +51,20 @@ while true; do
   printf '%s\n' "$CURRENT_IDS" > "$STATE_DIR/current"
   NEW_IDS=$(comm -23 "$STATE_DIR/current" "$STATE_DIR/initial")
   # grep -c exits 1 when no lines match, but still prints "0"
-  NEW_COUNT=$(echo "$NEW_IDS" | grep -c . || [ $? -eq 1 ])
+  NEW_COUNT=$(echo "$NEW_IDS" | grep -c . || [[ $? -eq 1 ]])
 
   printf "\rWaiting for mail in %s... %ds (%d new)" "$FOLDER" "$ELAPSED" "$NEW_COUNT" >&2
 
-  if [ "$NEW_COUNT" -ge "$COUNT" ]; then
+  # Keep decimal parsing of the CLI values rather than evaluating them as Bash arithmetic.
+  if test "$NEW_COUNT" -ge "$COUNT"; then
     echo "" >&2
     echo "$NEW_IDS"
     exit 0
   fi
 
-  if [ "$TIMEOUT" -gt 0 ] && [ "$ELAPSED" -ge "$TIMEOUT" ]; then
+  if test "$TIMEOUT" -gt 0 && test "$ELAPSED" -ge "$TIMEOUT"; then
     echo "" >&2
-    if [ "$NEW_COUNT" -gt 0 ]; then
+    if [[ "$NEW_COUNT" -gt 0 ]]; then
       echo "Timeout: $NEW_COUNT/$COUNT new" >&2
       echo "$NEW_IDS"
     fi

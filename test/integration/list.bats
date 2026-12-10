@@ -12,7 +12,7 @@ setup() {
   deposit_message --subject "Second message"
 
   run emails list
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"First message"* ]]
   [[ "$output" == *"Second message"* ]]
 }
@@ -23,7 +23,7 @@ setup() {
   done
 
   run emails list -n 2
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Next page"* ]]
 }
 
@@ -32,12 +32,12 @@ setup() {
   deposit_message --folder Trash --subject "Trash msg"
 
   run emails list -f INBOX
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Inbox msg"* ]]
   [[ "$output" != *"Trash msg"* ]]
 
   run emails list -f Trash
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Trash msg"* ]]
   [[ "$output" != *"Inbox msg"* ]]
 }
@@ -48,12 +48,12 @@ setup() {
   deposit_message --subject "Three"
 
   run emails list --count
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"3"* ]]
 }
 
 @test "list: empty folder shows no messages" {
   run emails list
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"empty"* ]]
 }

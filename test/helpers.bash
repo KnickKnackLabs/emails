@@ -5,7 +5,7 @@
 #   - Mock himalaya for test isolation (no real IMAP/SMTP)
 #   - Agent identity setup via HIMALAYA_CONFIG override
 
-if [ -z "${REPO_DIR:-}" ]; then
+if [[ -z "${REPO_DIR:-}" ]]; then
   REPO_DIR="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   export REPO_DIR
 fi
@@ -53,7 +53,7 @@ message.send.backend.login = "test-agent@ricon.family"
 message.send.backend.auth.type = "password"
 message.send.backend.auth.raw = "fake-password"
 EOF
-  if [ "${1:-}" != '--unsigned' ]; then
+  if [[ "${1:-}" != '--unsigned' ]]; then
     cat >> "$HIMALAYA_CONFIG" <<'EOF'
 pgp.type = "commands"
 pgp.sign-cmd = "gpg --local-user '<test-agent@ricon.family>' --sign --quiet --armor"
@@ -94,14 +94,14 @@ echo "$@" >> "$MOCK_HIMALAYA_CALLS"
 } >> "$MOCK_HIMALAYA_ARGV_CALLS"
 
 args=("$@")
-if [ "${args[0]:-}" = "-c" ]; then
+if [[ "${args[0]:-}" = "-c" ]]; then
   args=("${args[@]:2}")
 fi
 
-if [ "${args[0]:-}" = "-a" ]; then
+if [[ "${args[0]:-}" = "-a" ]]; then
   args=("${args[@]:2}")
 fi
-if [ "${args[0]:-}" = "--json" ]; then
+if [[ "${args[0]:-}" = "--json" ]]; then
   args=("${args[@]:1}")
 fi
 
@@ -113,7 +113,7 @@ case "${args[0]:-} ${args[1]:-}" in
 esac
 
 # Read canned response if set
-if [ -n "${MOCK_HIMALAYA_RESPONSE:-}" ] && [ -f "$MOCK_HIMALAYA_RESPONSE" ]; then
+if [[ -n "${MOCK_HIMALAYA_RESPONSE:-}" ]] && [[ -f "$MOCK_HIMALAYA_RESPONSE" ]]; then
   cat "$MOCK_HIMALAYA_RESPONSE"
 fi
 MOCK

@@ -19,7 +19,7 @@ setup() {
 
 @test "wait: quoted multi-word --query is passed as a single himalaya arg" {
   run emails wait --timeout 1 --interval 1 "from groups.io"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   # The argv log records argument boundaries as length-prefixed fields. The
   # query must be one 14-byte arg, not two args (`from` + `groups.io`).
   run cat "$MOCK_HIMALAYA_ARGV_CALLS"
@@ -29,14 +29,14 @@ setup() {
 
 @test "wait: multiple query args preserve quotes and metacharacters literally" {
   run emails wait --timeout 1 --interval 1 "from groups.io" 'subject "hello";rm'
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run cat "$MOCK_HIMALAYA_ARGV_CALLS"
   [[ "$output" == *$'\t33:from groups.io subject "hello";rm'* ]]
 }
 
 @test "wait: empty --query omits query args from himalaya call" {
   run emails wait --timeout 1 --interval 1
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   run cat "$MOCK_HIMALAYA_ARGV_CALLS"
   [[ "$output" == *$'\t2:-c\t'* ]]
   [[ "$output" != *$'\t0:'* ]]

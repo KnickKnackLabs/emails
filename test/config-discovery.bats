@@ -43,8 +43,8 @@ EOF
   setup_caller_config "$caller_dir"
 
   run bash -c 'EMAILS_CALLER_PWD="'"$caller_dir"'" source "$REPO_DIR/lib/email.sh" && printf "%s|%s|%s" "$CONFIG_FILE" "$ACCOUNT" "$ACCOUNT_EMAIL"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "$caller_dir/.emails/himalaya.toml|test-agent|test-agent@ricon.family" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "$caller_dir/.emails/himalaya.toml|test-agent|test-agent@ricon.family" ]]
 }
 
 @test "config-discovery: public status task uses EMAILS_CALLER_PWD" {
@@ -52,7 +52,7 @@ EOF
   setup_caller_config "$caller_dir"
 
   run bash -c 'EMAILS_CALLER_PWD="$1" EMAILS_CONFIG= HIMALAYA_CONFIG= emails status' _ "$caller_dir"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Config: $caller_dir/.emails/himalaya.toml"* ]]
   [[ "$output" == *"Resolved account: test-agent <test-agent@ricon.family>"* ]]
   [[ "$output" == *"Connection: ✓"* ]]
@@ -64,7 +64,7 @@ EOF
   setup_caller_config "$caller_dir"
 
   run bash -c 'EMAILS_CALLER_PWD="$1" EMAILS_CONFIG="$2" HIMALAYA_CONFIG= emails status' _ "$caller_dir" "$missing_config"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Config: $missing_config"* ]]
   [[ "$output" == *"Config exists: ✗"* ]]
   [[ "$output" != *"$caller_dir/.emails/himalaya.toml"* ]]
@@ -76,7 +76,7 @@ EOF
   setup_caller_config "$caller_dir"
 
   run bash -c 'EMAILS_CALLER_PWD="$1" EMAILS_CONFIG= HIMALAYA_CONFIG="$2" emails status' _ "$caller_dir" "$missing_config"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Config: $missing_config"* ]]
   [[ "$output" == *"Config exists: ✗"* ]]
   [[ "$output" != *"$caller_dir/.emails/himalaya.toml"* ]]
@@ -87,8 +87,8 @@ EOF
   setup_caller_config "$caller_dir"
 
   run bash -c 'cd "'"$caller_dir"'" && source "$REPO_DIR/lib/email.sh" && printf "%s|%s|%s" "$CONFIG_FILE" "$ACCOUNT" "$ACCOUNT_EMAIL"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "$caller_dir/.emails/himalaya.toml|test-agent|test-agent@ricon.family" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "$caller_dir/.emails/himalaya.toml|test-agent|test-agent@ricon.family" ]]
 }
 
 @test "config-discovery: falls through to HOME/.config/emails/himalaya.toml when nothing found upward" {
@@ -99,6 +99,6 @@ EOF
   # Use EMAILS_NO_ACCOUNT_RESOLUTION=1 to stop after config resolution,
   # since the global fallback path likely doesn't exist as a real file.
   run bash -c 'EMAILS_CALLER_PWD="'"$caller_dir"'" EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$REPO_DIR/lib/email.sh" && printf "%s" "$CONFIG_FILE"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "$expected" ]
+  [[ "$status" -eq 0 ]]
+  [[ "$output" = "$expected" ]]
 }

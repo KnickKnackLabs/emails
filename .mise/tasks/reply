@@ -25,13 +25,13 @@ ID="$usage_id"
 # both values clear inherited parent `usage_*` env.
 BODY_ARG="${usage_body_arg:-}"
 BODY_FLAG="${usage_body:-}"
-if [ -n "$BODY_ARG" ] && [ -n "$BODY_FLAG" ]; then
+if [[ -n "$BODY_ARG" ]] && [[ -n "$BODY_FLAG" ]]; then
   echo "Error: Provide reply body either positionally or with -b/--body, not both"
   exit 1
 fi
 BODY="${BODY_FLAG:-$BODY_ARG}"
 
-if [ -z "$ID" ]; then
+if [[ -z "$ID" ]]; then
   echo "Usage: emails reply <id> [body]"
   echo ""
   echo "Examples:"
@@ -45,26 +45,26 @@ if [ -z "$ID" ]; then
 fi
 
 # If BODY looks like a file path and the file exists, read its contents
-if [ -n "$BODY" ] && [ -f "$BODY" ]; then
+if [[ -n "$BODY" ]] && [[ -f "$BODY" ]]; then
   BODY=$(cat "$BODY")
 fi
 
 # Read body from stdin if not provided via flag
-if [ -z "$BODY" ]; then
-  if [ -t 0 ]; then
+if [[ -z "$BODY" ]]; then
+  if [[ -t 0 ]]; then
     echo "Enter reply body (Ctrl+D when done):"
   fi
   BODY=$(cat)
 fi
 
-if [ -z "$BODY" ]; then
+if [[ -z "$BODY" ]]; then
   echo "Error: Reply body is required"
   exit 1
 fi
 
 # Guard against suspiciously short messages
 BODY_LEN=${#BODY}
-if [ "$BODY_LEN" -lt 50 ] && [ "${usage_allow_short:-false}" != "true" ]; then
+if [[ "$BODY_LEN" -lt 50 ]] && [[ "${usage_allow_short:-false}" != "true" ]]; then
   echo "Error: Reply body seems too short ($BODY_LEN chars)."
   echo "If intentional, re-run with --allow-short"
   exit 1
@@ -75,14 +75,14 @@ CCS=()
 CC_COUNT=0
 CC_LINES=$(printf '%s' "${usage_cc:-}" | xargs printf '%s\n')
 while IFS= read -r cc; do
-  if [ -n "$cc" ]; then
+  if [[ -n "$cc" ]]; then
     CCS+=("$cc")
     CC_COUNT=$((CC_COUNT + 1))
   fi
 done <<< "$CC_LINES"
 
 CC_ADDRS=""
-if [ "$CC_COUNT" -gt 0 ]; then
+if [[ "$CC_COUNT" -gt 0 ]]; then
   CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
 fi
 

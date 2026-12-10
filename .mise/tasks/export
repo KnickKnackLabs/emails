@@ -22,28 +22,28 @@ IDS=()
 IDS_COUNT=0
 ID_LINES=$(printf '%s' "${usage_ids:-}" | xargs printf '%s\n')
 while IFS= read -r id; do
-  if [ -n "$id" ]; then
+  if [[ -n "$id" ]]; then
     IDS+=("$id")
     IDS_COUNT=$((IDS_COUNT + 1))
   fi
 done <<< "$ID_LINES"
 
 # Get message IDs.
-if [ "$IDS_COUNT" -eq 0 ] || [ "$ALL" = "true" ]; then
+if [[ "$IDS_COUNT" -eq 0 ]] || [[ "$ALL" = "true" ]]; then
   echo "Fetching message list from $FOLDER..."
   IDS=()
   IDS_COUNT=0
   ID_LINES=$(emails_himalaya --json envelope list -m "$FOLDER" --page-size "$LIMIT" \
     | jq -r '.envelopes[].id')
   while IFS= read -r id; do
-    if [ -n "$id" ]; then
+    if [[ -n "$id" ]]; then
       IDS+=("$id")
       IDS_COUNT=$((IDS_COUNT + 1))
     fi
   done <<< "$ID_LINES"
 fi
 
-if [ "$IDS_COUNT" -eq 0 ]; then
+if [[ "$IDS_COUNT" -eq 0 ]]; then
   echo "No messages to export"
   exit 0
 fi
@@ -70,7 +70,7 @@ export_message() (
 EXPORTED=0
 FAILED=0
 for ID in ${IDS[@]+"${IDS[@]}"}; do
-  if [ -e "$DEST/$ID.eml" ] || [ -L "$DEST/$ID.eml" ]; then
+  if [[ -e "$DEST/$ID.eml" ]] || [[ -L "$DEST/$ID.eml" ]]; then
     printf '  Skipped existing file: %s.eml\n' "$ID" >&2
     FAILED=$((FAILED + 1))
     continue
@@ -84,7 +84,7 @@ for ID in ${IDS[@]+"${IDS[@]}"}; do
 done
 
 echo "Exported $EXPORTED message(s) to $DEST"
-if [ "$FAILED" -gt 0 ]; then
+if [[ "$FAILED" -gt 0 ]]; then
   email_fail "Failed to export $FAILED message(s)"
   exit 1
 fi

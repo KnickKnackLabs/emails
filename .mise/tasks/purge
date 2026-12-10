@@ -9,7 +9,7 @@ set -euo pipefail
 source "$MISE_CONFIG_ROOT/lib/email.sh"
 
 ARGS=()
-[ "${usage_force:-false}" != true ] || ARGS+=(--force)
+[[ "${usage_force:-false}" != true ]] || ARGS+=(--force)
 
 exec python3 -B "$MISE_CONFIG_ROOT/lib/delete_messages.py" \
   --binary "$HIMALAYA_BIN" --config "$CONFIG_FILE" --account "$ACCOUNT" \

@@ -12,10 +12,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Read me"* ]]
   [[ "$output" == *"body of the message"* ]]
 }
@@ -27,7 +27,7 @@ setup() {
   id=$(latest_envelope_id)
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"alice@example.com"* ]]
 }
 
@@ -39,13 +39,13 @@ setup() {
   id=$(latest_envelope_id Trash)
 
   run emails read "$id" -f Trash
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Trashed message"* ]]
 }
 
 @test "read: nonexistent message returns empty output" {
   run emails read 99999
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" != *"Subject:"* ]]
 }
 
@@ -57,10 +57,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"✓ Signed by"* ]]
   [[ "$output" != *"sender mismatch"* ]]
 }
@@ -73,10 +73,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"⚠ Signed by"* ]]
   [[ "$output" == *"sender mismatch"* ]]
   [[ "$output" != *"✓ Signed by"* ]]
@@ -90,10 +90,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"⚠ Signed by Agent Without Email"* ]]
   [[ "$output" == *"sender mismatch"* ]]
 }
@@ -106,10 +106,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"⚠ Signed by Zeke <zeke@ricon.family>"* ]]
   [[ "$output" == *"sender mismatch"* ]]
 }
@@ -122,10 +122,10 @@ setup() {
 
   local id
   id=$(latest_envelope_id)
-  [ -n "$id" ] || skip "could not get envelope ID"
+  [[ -n "$id" ]] || skip "could not get envelope ID"
 
   run emails read "$id"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"✓ Signed by"* ]]
   [[ "$output" != *"sender mismatch"* ]]
 }

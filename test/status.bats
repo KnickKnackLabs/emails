@@ -32,7 +32,7 @@ EOF
 @test "status: checks the selected account" {
   run emails status --account personal
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Resolved account: personal <person@example.test>"* ]]
   [[ "$output" == *"Connection: ✓"* ]]
   grep -qF -- '-a personal --json envelope list --page-size 1' "$MOCK_HIMALAYA_CALLS"
@@ -41,7 +41,7 @@ EOF
 @test "status: uses default account when no account is supplied" {
   run emails status
 
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Resolved account: kkl <c0da@knacklabs.co>"* ]]
   [[ "$output" == *"Connection: ✓"* ]]
 }

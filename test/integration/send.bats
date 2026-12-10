@@ -14,7 +14,7 @@ setup() {
 
   # Message should appear in INBOX (delivered by the loopback SMTP fixture)
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Integration test"* ]]
 }
 
@@ -23,7 +23,7 @@ setup() {
     "Verifying that a copy of the sent message appears in the Sent folder automatically."
 
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -m Sent --page-size 100 2>/dev/null
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent copy test"* ]]
 }
 
@@ -34,24 +34,24 @@ setup() {
   local sent_msg
   sent_msg=$(find "$MAILDIR_ROOT/Sent" -type f | head -1)
   run cat "$sent_msg"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *'From: "Test Agent" <test-agent@ricon.family>'* ]]
 }
 
 @test "send: rejects empty body" {
   run emails send test-agent@ricon.family "Empty body test" </dev/null
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
 }
 
 @test "send: rejects short body without --allow-short" {
   run emails send test-agent@ricon.family "Short body test" "too short"
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"too short"* ]]
 }
 
 @test "send: accepts short body with --allow-short" {
   run emails send test-agent@ricon.family "Short allowed" "short body" --allow-short
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Sent to"* ]]
 }
 
@@ -60,7 +60,7 @@ setup() {
     | emails send test-agent@ricon.family "Stdin test"
 
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Stdin test"* ]]
 }
 
@@ -71,7 +71,7 @@ setup() {
   emails send test-agent@ricon.family "File body test" -b "$bodyfile"
 
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"File body test"* ]]
 }
 
@@ -113,7 +113,7 @@ HTML
     -b "$body_file"
 
   run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" --page-size 100 2>/dev/null
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Explicit flags integration test"* ]]
 }
 
@@ -130,7 +130,7 @@ HTML
   local sent_msg
   sent_msg=$(find "$MAILDIR_ROOT/Sent" -type f | head -1)
   run cat "$sent_msg"
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"To:"* ]]
   [[ "$output" == *"test-agent@ricon.family"* ]]
   [[ "$output" == *"bob@example.com"* ]]
@@ -139,7 +139,7 @@ HTML
 @test "send: rejects two recipient-looking positional args (GHL shape)" {
   run emails send alice@example.com candi@example.com \
     "This body is long enough but should never be sent because the subject is an email."
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"subject looks like an email address"* ]]
 }
 

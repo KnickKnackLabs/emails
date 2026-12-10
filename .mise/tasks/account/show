@@ -8,7 +8,7 @@ set -euo pipefail
 EMAILS_NO_ACCOUNT_RESOLUTION=1 source "$MISE_CONFIG_ROOT/lib/email.sh"
 
 ACCOUNT_NAME="$usage_account"
-if [ ! -f "$CONFIG_FILE" ] || ! email_account_exists "$ACCOUNT_NAME"; then
+if [[ ! -f "$CONFIG_FILE" ]] || ! email_account_exists "$ACCOUNT_NAME"; then
   echo "Email account not configured: $ACCOUNT_NAME" >&2
   echo "Config: $CONFIG_FILE" >&2
   exit 1
@@ -29,7 +29,7 @@ printf 'Default:       %s\n' "${default:-false}"
 printf 'IMAP host:     %s\n' "$imap_host"
 printf 'SMTP host:     %s\n' "$smtp_host"
 printf 'Downloads dir: %s\n' "$downloads_dir"
-if [ -n "$sign_cmd" ]; then
+if [[ -n "$sign_cmd" ]]; then
   printf 'GPG signing:   enabled\n'
   printf 'Sign command:  %s\n' "$sign_cmd"
 else

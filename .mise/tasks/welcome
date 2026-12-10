@@ -26,7 +26,7 @@ if ! source "$MISE_CONFIG_ROOT/lib/email.sh"; then
 fi
 
 SIGN_CMD="$(email_account_field "$ACCOUNT" pgp.sign-cmd)"
-if [ -n "$SIGN_CMD" ]; then
+if [[ -n "$SIGN_CMD" ]]; then
   GPG_STATUS="enabled"
 else
   GPG_STATUS="disabled"

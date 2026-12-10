@@ -30,28 +30,28 @@ MOCK
 
 @test "sizes lists the largest messages and limits the number of rows" {
   run emails sizes -f INBOX --top 2
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"INBOX:"* && "$output" == *"#101"* && "$output" == *"10MB"* ]]
   [[ "$output" == *"#102"* && "$output" != *"#103"* ]]
 }
 
 @test "sizes all-folder default shows mailbox summaries and quota" {
   run emails sizes
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"INBOX:"* && "$output" == *"Sent:"* && "$output" == *"Trash:"* && "$output" == *"Archive:"* ]]
   [[ "$output" == *"Quota: 1MB / 4MB (25%)"* ]]
 }
 
 @test "sizes groups reply and forwarded subjects without changing display case" {
   run emails sizes -f INBOX --group-by subject-prefix --top 3
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"   3  [Triangle Therapists]"* && "$output" == *"   2  Session:"* ]]
   [[ "$output" != *"Re:"* && "$output" != *"Fwd:"* && "$output" != *"session:"* ]]
 }
 
 @test "sizes groups by sender" {
   run emails sizes -f INBOX --group-by sender --top 4
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"alice@example.com"* && "$output" == *"bob@example.com"* ]]
   [[ "$output" == *"   2  agent@example.com"* ]]
 }
@@ -60,18 +60,18 @@ MOCK
   jq '.nextPage = "more"' "$FIXTURE" > "$FIXTURE.next"
   mv "$FIXTURE.next" "$FIXTURE"
   run emails sizes -f INBOX
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"Incomplete size information"* ]]
 }
 
 @test "sizes rejects unsupported group fields" {
   run emails sizes -f INBOX --group-by domain
-  [ "$status" -ne 0 ]
+  [[ "$status" -ne 0 ]]
   [[ "$output" == *"invalid choice"* ]]
 }
 
 @test "quota reads the IMAP storage result without reimplementing login" {
   run emails quota
-  [ "$status" -eq 0 ]
+  [[ "$status" -eq 0 ]]
   [[ "$output" == *"Storage: 1MB / 4MB (25%)"* ]]
 }
