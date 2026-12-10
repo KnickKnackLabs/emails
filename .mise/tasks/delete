@@ -70,9 +70,11 @@ def main():
             all_messages=os.environ.get("usage_all") == "true",
         )
         count = delete_selection(account, folder, selection, permanent=permanent)
+
     except UsageError as error:
         print(error, file=sys.stderr)
         return 2
+
     except (ValueError, OSError, KeyError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

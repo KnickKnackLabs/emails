@@ -45,6 +45,7 @@ def main():
     try:
         account = resolve_account(os.environ.get("usage_account", ""))
         count = purge_mailbox(account, folder, force=force)
+
     except (ValueError, OSError, KeyError, EOFError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
