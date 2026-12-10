@@ -18,41 +18,66 @@ from account_context import resolve_account
 from delete_messages import MailboxDeletion
 
 
+class UsageError(ValueError):
+    pass
+
+
+def parse_selection(raw_ids, *, all_messages):
+    ids = [value for value in shlex.split(raw_ids) if value]
+
+    if all_messages:
+        if ids:
+            raise UsageError("Error: choose explicit IDs or all, not both")
+        return None  # Resolve the full selection in the mailbox session.
+
+    if not ids:
+        raise UsageError("Usage: emails delete <id> [id...] or emails delete --all")
+
+    return ids
+
+
+def delete_selection(account, folder, selection, *, permanent):
+    deletion = MailboxDeletion.from_config(account.binary, account.name, account.config)
+
+    with deletion.select(
+        folder, permanent=permanent, requested_ids=selection or ()
+    ) as mailbox:
+        ids = mailbox.snapshot() if selection is None else selection
+        if ids:
+            mailbox.execute(ids)
+
+    return len(ids)
+
+
+def describe_deletion(folder, count, *, permanent):
+    if not count:
+        return f"{folder} is empty"
+
+    if permanent:
+        return f"Permanently deleted {count} message(s) from {folder}"
+
+    return f"Moved {count} message(s) to Trash"
+
+
 def main():
     folder = os.environ.get("usage_folder") or "INBOX"
-    all_messages = os.environ.get("usage_all") == "true"
     permanent = os.environ.get("usage_permanent") == "true"
+
     try:
-        context = resolve_account(os.environ.get("usage_account", ""))
-        ids = [value for value in shlex.split(os.environ.get("usage_ids", "")) if value]
-        if all_messages and ids:
-            print("Error: choose explicit IDs or all, not both", file=sys.stderr)
-            return 2
-        if not (all_messages or ids):
-            print(
-                "Usage: emails delete <id> [id...] or emails delete --all",
-                file=sys.stderr,
-            )
-            return 2
-        operation = MailboxDeletion.from_config(
-            context.binary, context.name, context.config
+        account = resolve_account(os.environ.get("usage_account", ""))
+        selection = parse_selection(
+            os.environ.get("usage_ids", ""),
+            all_messages=os.environ.get("usage_all") == "true",
         )
-        with operation.select(
-            folder, permanent=permanent, requested_ids=ids
-        ) as mailbox:
-            if all_messages:
-                ids = mailbox.snapshot()
-            if not ids:
-                print(f"{folder} is empty")
-                return 0
-            mailbox.execute(ids)
+        count = delete_selection(account, folder, selection, permanent=permanent)
+    except UsageError as error:
+        print(error, file=sys.stderr)
+        return 2
     except (ValueError, OSError, KeyError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    if permanent:
-        print(f"Permanently deleted {len(ids)} message(s) from {folder}")
-    else:
-        print(f"Moved {len(ids)} message(s) to Trash")
+
+    print(describe_deletion(folder, count, permanent=permanent))
     return 0
 
 

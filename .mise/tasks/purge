@@ -15,31 +15,45 @@ from account_context import resolve_account
 from delete_messages import MailboxDeletion
 
 
+def confirm_purge(folder, count):
+    print(f"This will permanently delete {count} message(s) from {folder}.")
+    if input("Continue? [y/N] ") not in ("y", "Y"):
+        raise ValueError("Aborted")
+
+
+def purge_mailbox(account, folder, *, force):
+    deletion = MailboxDeletion.from_config(account.binary, account.name, account.config)
+
+    with deletion.select(folder, permanent=True) as mailbox:
+        ids = mailbox.snapshot()
+        if not ids:
+            return 0
+
+        # Keep the session that produced the snapshot open through the prompt.
+        if not force:
+            confirm_purge(folder, len(ids))
+
+        mailbox.execute(ids)
+
+    return len(ids)
+
+
 def main():
     folder = os.environ.get("usage_folder") or "Trash"
     force = os.environ.get("usage_force") == "true"
+
     try:
-        context = resolve_account(os.environ.get("usage_account", ""))
-        operation = MailboxDeletion.from_config(
-            context.binary, context.name, context.config
-        )
-        with operation.select(folder, permanent=True) as mailbox:
-            ids = mailbox.snapshot()
-            if not ids:
-                print(f"{folder} is empty")
-                return 0
-            if not force:
-                print(
-                    f"This will permanently delete {len(ids)} message(s) from {folder}."
-                )
-                if input("Continue? [y/N] ") not in ("y", "Y"):
-                    print("Error: Aborted", file=sys.stderr)
-                    return 1
-            mailbox.execute(ids)
+        account = resolve_account(os.environ.get("usage_account", ""))
+        count = purge_mailbox(account, folder, force=force)
     except (ValueError, OSError, KeyError, EOFError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
-    print(f"Purged {len(ids)} message(s) from {folder}")
+
+    if count:
+        print(f"Purged {count} message(s) from {folder}")
+    else:
+        print(f"{folder} is empty")
+
     return 0
 
 
