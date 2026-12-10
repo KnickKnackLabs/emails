@@ -267,49 +267,76 @@ emails_himalaya() {
     "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" -- "$@"
 }
 
-# Complete composition before starting SMTP. Never retry a partial send receipt.
-email_send_message() (
-  set -o pipefail
-  local draft receipt signing=auto subtype=plain attachment attachment_lines
-  local -a attachment_args=()
-
-  if [[ "${usage_sign:-false}" = true ]] && [[ "${usage_no_sign:-false}" = true ]]; then
+email_signing_mode() {
+  if [[ "$1" = true && "$2" = true ]]; then
     email_fail 'Error: use either --sign or --no-sign, not both'
     return 1
-  elif [[ "${usage_sign:-false}" = true ]]; then
-    signing=required
-  elif [[ "${usage_no_sign:-false}" = true ]]; then
-    signing=disabled
   fi
+
+  if [[ "$1" = true ]]; then
+    printf '%s\n' required
+  elif [[ "$2" = true ]]; then
+    printf '%s\n' disabled
+  else
+    printf '%s\n' auto
+  fi
+}
+
+email_compose_draft() {
+  local draft="$1"
+  shift
+
+  local signing subtype=plain
+  signing=$(email_signing_mode "${usage_sign:-false}" "${usage_no_sign:-false}") || return
   if [[ "${usage_html:-false}" = true ]]; then
     subtype=html
   fi
+
+  local attachment attachment_lines
+  local -a attachment_args=()
   attachment_lines=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n') || return
+
   while IFS= read -r attachment; do
-    if [[ -n "$attachment" ]]; then
-      if [[ ! -f "$attachment" ]]; then
-        email_fail "Error: Attachment not found: $attachment"
-        return 1
-      fi
-      attachment_args+=("--attach=$attachment")
+    [[ -n "$attachment" ]] || continue
+
+    if [[ ! -f "$attachment" ]]; then
+      email_fail "Error: Attachment not found: $attachment"
+      return 1
     fi
+
+    attachment_args+=("--attach=$attachment")
   done <<< "$attachment_lines"
 
-  draft=$(mktemp "${TMPDIR:-/tmp}/emails-draft.XXXXXX") || return
-  trap 'rm -f -- "$draft"' EXIT
   python3 -B "$EMAILS_LIB_DIR/compose_message.py" \
     --config "$CONFIG_FILE" --account "$ACCOUNT" --from "$ACCOUNT_FROM" \
     --subtype "$subtype" --signing "$signing" \
-    ${attachment_args[@]+"${attachment_args[@]}"} "$@" > "$draft" || return
+    ${attachment_args[@]+"${attachment_args[@]}"} "$@" > "$draft"
+}
+
+email_submit_draft() {
+  local draft="$1" receipt
 
   if ! receipt=$(emails_himalaya --json message send "$draft"); then
     printf '%s\n' "$receipt" >&2
     email_fail 'Error: Send did not report full success. Check delivery before retrying.'
     return 1
   fi
+
   if ! jq -e '.sent == true and .errors == []' <<< "$receipt" > /dev/null; then
     printf '%s\n' "$receipt" >&2
     email_fail 'Error: Send did not confirm delivery. Check the receipt before retrying.'
     return 1
   fi
+}
+
+# Complete composition before starting SMTP. Never retry a partial send receipt.
+email_send_message() (
+  set -o pipefail
+  local draft
+
+  draft=$(mktemp "${TMPDIR:-/tmp}/emails-draft.XXXXXX") || return
+  trap 'rm -f -- "$draft"' EXIT
+
+  email_compose_draft "$draft" "$@" || return
+  email_submit_draft "$draft"
 )
