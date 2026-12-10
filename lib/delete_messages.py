@@ -209,9 +209,9 @@ class SelectedImapMailbox:
 @contextmanager
 def selected_imap(operation, source):
     with (
-        himalaya_command(operation.binary, operation.name, operation.account, "--json", "repl") as argv,
+        himalaya_command(operation.binary, operation.name, operation.account, "--json", "repl") as (argv, environment),
         subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                         text=True, encoding="utf-8") as process,
+                         text=True, encoding="utf-8", env=environment) as process,
     ):
         try:
             yield SelectedImapMailbox(process, source)

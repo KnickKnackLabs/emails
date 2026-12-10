@@ -5,8 +5,6 @@
 
 set -euo pipefail
 
-export RUST_LOG=error
-
 echo ""
 echo "Email"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

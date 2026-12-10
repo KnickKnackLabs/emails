@@ -2,7 +2,6 @@
 # fmt: off
 #MISE description="Delete email message(s) (moves to Trash)"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="{{config_root}}/lib", PYTHONDONTWRITEBYTECODE="1", RUST_LOG="error"}
 #USAGE arg "[ids]" var=#true default="" help="Message ID(s) to delete"
 #USAGE flag "--all" default=#false help="Delete all messages in folder"
 #USAGE flag "--permanent" default=#false help="Permanently delete the selected messages"

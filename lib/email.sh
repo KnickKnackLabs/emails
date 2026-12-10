@@ -10,7 +10,6 @@
 #
 # Usage: source "$MISE_CONFIG_ROOT/lib/email.sh"
 
-export RUST_LOG=error
 HIMALAYA_BIN="${HIMALAYA:-himalaya}"
 EMAILS_LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 

@@ -20,6 +20,9 @@ gum = "0.17.0"
 "shiv:codebase" = "0.4"
 "shiv:readme" = "0.3"
 
+[env]
+PYTHONPATH = "{{config_root}}/lib"
+
 [_.codebase]
 name = "emails"
 lint = ["@all"]

@@ -2,7 +2,6 @@
 # fmt: off
 #MISE description="Permanently delete all messages in a folder"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="{{config_root}}/lib", PYTHONDONTWRITEBYTECODE="1", RUST_LOG="error"}
 #USAGE arg "[folder]" default="Trash" help="Folder to purge (default: Trash)"
 #USAGE flag "--force" default=#false help="Skip confirmation prompt"
 #USAGE flag "--account <account>" default="" help="Email account to use"
