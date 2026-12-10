@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+#MISE description="Run all test suites"
+#MISE depends=["dev:test:bats", "dev:test:integration", "dev:test:python", "dev:test:components"]

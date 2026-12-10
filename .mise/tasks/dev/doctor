@@ -31,7 +31,7 @@ if command -v readme >/dev/null 2>&1; then
   if readme_output=$(cd "$REPO_DIR" && readme build --check 2>&1); then
     add_row "README" "✓" "README.md is generated from README.tsx"
   else
-    fail_check "README" "README.md is stale; run readme build" "$readme_output"
+    fail_check "README" "README.md is stale; run mise run dev:readme:build" "$readme_output"
   fi
 else
   fail_check "README" "readme command not found; run mise install"

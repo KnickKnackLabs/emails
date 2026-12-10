@@ -24,12 +24,13 @@ emails/
 ```bash
 mise trust
 mise install
-mise run test
-mise run test-integration
-mise run doctor
+mise run dev:test
+mise run dev:doctor
 ```
 
-`doctor` reports README freshness, configured codebase lints, himalaya availability,
+`dev:test` runs the BATS unit, Maildir/SMTP integration, Python, and Bun component suites. Run them individually with `dev:test:bats`, `dev:test:integration`, `dev:test:python`, and `dev:test:components`.
+
+`dev:doctor` reports README freshness, configured codebase lints, himalaya availability,
 and whether the optional local `codebase pre-commit` hook is installed.
 Install it in your clone when you want convention lints to run before every commit:
 
@@ -63,8 +64,8 @@ Avoid:
 Edit `README.tsx`, then regenerate and check the output:
 
 ```bash
-mise exec -- readme build
-mise exec -- readme build --check
+mise run dev:readme:build
+mise run dev:readme:check
 ```
 
 The animated logo source lives at `assets/emails-logo-frames.txt`.
@@ -74,11 +75,10 @@ If frames change, regenerate the GIF before committing the README.
 ## Testing and validation before merge
 
 ```bash
-mise exec -- readme build --check
-mise run test
-mise run test-integration
+mise run dev:readme:check
+mise run dev:test
 git diff --check
-codebase lint "$PWD"
+mise run dev:lint
 ```
 
 CI runs the same core checks on Ubuntu and macOS.

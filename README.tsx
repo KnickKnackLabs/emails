@@ -30,8 +30,8 @@ function collectTaskNames(dir = TASK_DIR, prefix = ""): string[] {
     if (entry.startsWith("_") || entry.startsWith(".")) return [];
     const fullPath = join(dir, entry);
     const name = prefix ? `${prefix}/${entry}` : entry;
+    if (name === "dev") return [];
     if (statSync(fullPath).isDirectory()) return collectTaskNames(fullPath, name);
-    if (name === "test" || name === "test-integration") return [];
     return [name];
   });
 }
@@ -101,7 +101,6 @@ const coreCommands = [
   "reply",
   "example",
   "compose",
-  "doctor",
 ].map((cliSuffix) => commands.find((cmd) => cmd.cli === `emails ${cliSuffix}`)).filter(Boolean) as Command[];
 
 const resolutionRows = [
@@ -397,19 +396,17 @@ emails send --account work --to client@example.com --subject "Follow-up" --html 
         </Item>
       </List>
 
-      <CodeBlock lang="bash">{`mise run test
-mise run test-integration
-mise run doctor
-codebase lint "$PWD"
-mise exec -- readme build --check`}</CodeBlock>
+      <CodeBlock lang="bash">{`mise run dev:test
+mise run dev:lint
+mise run dev:readme:check`}</CodeBlock>
     </Section>
 
     <Section title="Development">
       <CodeBlock lang="bash">{`git clone https://github.com/KnickKnackLabs/emails.git
 cd emails
 mise trust && mise install
-mise run test
-mise run doctor`}</CodeBlock>
+mise run dev:test
+mise run dev:doctor`}</CodeBlock>
 
       <Paragraph>
         {"Requires "}
@@ -417,7 +414,7 @@ mise run doctor`}</CodeBlock>
         {". For generated docs, edit "}
         <Code>README.tsx</Code>
         {" and run "}
-        <Code>mise exec -- readme build</Code>
+        <Code>mise run dev:readme:build</Code>
         {"."}
       </Paragraph>
     </Section>
