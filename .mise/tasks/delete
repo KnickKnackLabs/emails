@@ -1,8 +1,8 @@
-#!/usr/bin/env -S uv run --locked --managed-python python -B
+#!/usr/bin/env -S uv run python
 # fmt: off
 #MISE description="Delete email message(s) (moves to Trash)"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="{{config_root}}/lib", RUST_LOG="error"}
+#MISE env={PYTHONPATH="{{config_root}}/lib", PYTHONDONTWRITEBYTECODE="1", RUST_LOG="error"}
 #USAGE arg "[ids]" var=#true default="" help="Message ID(s) to delete"
 #USAGE flag "--all" default=#false help="Delete all messages in folder"
 #USAGE flag "--permanent" default=#false help="Permanently delete the selected messages"
@@ -11,7 +11,51 @@
 #USAGE example "mise run delete 42 43" header="Move messages to Trash"
 # fmt: on
 
-from delete_task import main
+import os
+import shlex
+import sys
+
+from account_context import resolve_account
+from delete_messages import MailboxDeletion
+
+
+def main():
+    folder = os.environ.get("usage_folder") or "INBOX"
+    all_messages = os.environ.get("usage_all") == "true"
+    permanent = os.environ.get("usage_permanent") == "true"
+    try:
+        context = resolve_account(os.environ.get("usage_account", ""))
+        ids = [value for value in shlex.split(os.environ.get("usage_ids", "")) if value]
+        if all_messages and ids:
+            print("Error: choose explicit IDs or all, not both", file=sys.stderr)
+            return 2
+        if not (all_messages or ids):
+            print(
+                "Usage: emails delete <id> [id...] or emails delete --all",
+                file=sys.stderr,
+            )
+            return 2
+        operation = MailboxDeletion.from_config(
+            context.binary, context.name, context.config
+        )
+        with operation.select(
+            folder, permanent=permanent, requested_ids=ids
+        ) as mailbox:
+            if all_messages:
+                ids = mailbox.snapshot()
+            if not ids:
+                print(f"{folder} is empty")
+                return 0
+            mailbox.execute(ids)
+    except (ValueError, OSError, KeyError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    if permanent:
+        print(f"Permanently deleted {len(ids)} message(s) from {folder}")
+    else:
+        print(f"Moved {len(ids)} message(s) to Trash")
+    return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

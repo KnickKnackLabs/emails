@@ -1,15 +1,48 @@
-#!/usr/bin/env -S uv run --locked --managed-python python -B
+#!/usr/bin/env -S uv run python
 # fmt: off
 #MISE description="Permanently delete all messages in a folder"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="{{config_root}}/lib", RUST_LOG="error"}
+#MISE env={PYTHONPATH="{{config_root}}/lib", PYTHONDONTWRITEBYTECODE="1", RUST_LOG="error"}
 #USAGE arg "[folder]" default="Trash" help="Folder to purge (default: Trash)"
 #USAGE flag "--force" default=#false help="Skip confirmation prompt"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run purge Trash" header="Purge a folder with confirmation"
 # fmt: on
 
-from delete_task import main
+import os
+import sys
+
+from account_context import resolve_account
+from delete_messages import MailboxDeletion
+
+
+def main():
+    folder = os.environ.get("usage_folder") or "Trash"
+    force = os.environ.get("usage_force") == "true"
+    try:
+        context = resolve_account(os.environ.get("usage_account", ""))
+        operation = MailboxDeletion.from_config(
+            context.binary, context.name, context.config
+        )
+        with operation.select(folder, permanent=True) as mailbox:
+            ids = mailbox.snapshot()
+            if not ids:
+                print(f"{folder} is empty")
+                return 0
+            if not force:
+                print(
+                    f"This will permanently delete {len(ids)} message(s) from {folder}."
+                )
+                if input("Continue? [y/N] ") not in ("y", "Y"):
+                    print("Error: Aborted", file=sys.stderr)
+                    return 1
+            mailbox.execute(ids)
+    except (ValueError, OSError, KeyError, EOFError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    print(f"Purged {len(ids)} message(s) from {folder}")
+    return 0
+
 
 if __name__ == "__main__":
-    raise SystemExit(main(purge=True))
+    raise SystemExit(main())

@@ -61,7 +61,7 @@ Avoid:
 
 ## Python tasks
 
-`delete` and `purge` are thin Python mise tasks. They run with pinned uv and use the shared `pyproject.toml` and `uv.lock`; do not add per-script dependency metadata. Keep usage parsing at the task boundary and deletion behavior in `lib/delete_messages.py`. The pilot still uses `lib/email.sh` to select an account, and the existing `python3` callers still use the mise Python pin.
+`delete` and `purge` are thin Python mise tasks. They run with pinned uv and use the shared `pyproject.toml` and `uv.lock`; do not add per-script dependency metadata. Keep argument parsing, prompts, and command output in the task files. `lib/delete_messages.py` provides mailbox operations, and `lib/account_context.py` shares the existing account policy in `lib/email.sh`. Unmigrated `python3` callers still use the mise Python pin.
 
 ## README workflow
 

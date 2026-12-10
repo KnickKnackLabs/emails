@@ -1,24 +1,37 @@
 """Move or permanently delete only the messages selected in one mailbox."""
 
-import argparse
 import json
 import re
 import shlex
 import subprocess
-import sys
 import tomllib
+from collections.abc import Callable
 from contextlib import contextmanager
 from copy import deepcopy
+from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
-from himalaya_config import ConfigError, himalaya_command, project_account, run_himalaya
+from himalaya_config import himalaya_command, project_account, run_himalaya
 
 
 class DeleteError(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class MailboxSelection:
+    snapshot: Callable[[], list[str]]
+    execute: Callable[[list[str]], None]
+
+
 class MailboxDeletion:
+    @classmethod
+    def from_config(cls, binary: str, name: str, config: Path):
+        with config.open("rb") as file:
+            account = project_account(tomllib.load(file), name)
+        return cls(binary, name, account)
+
     def __init__(self, binary, name, account):
         self.binary = binary
         self.name = name
@@ -71,6 +84,21 @@ class MailboxDeletion:
         if source == target:
             raise DeleteError("Cannot move Trash messages to Trash")
         return target
+
+    @contextmanager
+    def select(self, folder, *, permanent, requested_ids=()):
+        """Resolve a mailbox and keep its UID selection alive until writes finish."""
+        source = self.mailbox_id(folder)
+        if self.backend == "imap":
+            validate_uids(requested_ids)
+            target = self.target(source, permanent)
+            with selected_imap(self, source) as session:
+                yield MailboxSelection(session.snapshot, partial(session.execute, target, permanent=permanent))
+        else:
+            yield MailboxSelection(
+                partial(self.snapshot, source),
+                partial(self.execute_maildir, source, permanent=permanent),
+            )
 
     def execute_maildir(self, source, ids, permanent):
         if not ids or len(set(ids)) != len(ids):
@@ -180,80 +208,16 @@ class SelectedImapMailbox:
 
 @contextmanager
 def selected_imap(operation, source):
-    with himalaya_command(operation.binary, operation.name, operation.account, "--json", "repl") as argv:
-        with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              text=True, encoding="utf-8") as process:
+    with (
+        himalaya_command(operation.binary, operation.name, operation.account, "--json", "repl") as argv,
+        subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         text=True, encoding="utf-8") as process,
+    ):
+        try:
+            yield SelectedImapMailbox(process, source)
+        finally:
+            process.stdin.close()
             try:
-                yield SelectedImapMailbox(process, source)
-            finally:
-                process.stdin.close()
-                try:
-                    process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-
-
-def confirm_purge(args, ids):
-    if args.purge and not args.force:
-        print(f"This will permanently delete {len(ids)} message(s) from {args.folder}.")
-        if input("Continue? [y/N] ") not in ("y", "Y"):
-            raise DeleteError("Aborted")
-
-
-def run_deletion(operation, args, source):
-    permanent = args.permanent or args.purge
-    if operation.backend == "imap":
-        validate_uids(args.ids)
-        target = operation.target(source, permanent)
-        with selected_imap(operation, source) as session:
-            ids = session.snapshot() if args.all or args.purge else args.ids
-            if ids:
-                confirm_purge(args, ids)
-                session.execute(target, ids, permanent)
-        return ids
-    ids = operation.snapshot(source) if args.all or args.purge else args.ids
-    if ids:
-        confirm_purge(args, ids)
-        operation.execute_maildir(source, ids, permanent)
-    return ids
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", required=True)
-    parser.add_argument("--config", required=True, type=Path)
-    parser.add_argument("--account", required=True)
-    parser.add_argument("--folder", required=True)
-    parser.add_argument("--all", action="store_true")
-    parser.add_argument("--permanent", action="store_true")
-    parser.add_argument("--purge", action="store_true")
-    parser.add_argument("--force", action="store_true")
-    parser.add_argument("ids", nargs="*")
-    args = parser.parse_args(argv)
-    if (args.all or args.purge) and args.ids:
-        parser.error("choose explicit IDs or all, not both")
-    if not (args.ids or args.all or args.purge):
-        parser.error("Usage: emails delete <id> [id...] or emails delete --all")
-    try:
-        with args.config.open("rb") as file:
-            account = project_account(tomllib.load(file), args.account)
-        operation = MailboxDeletion(args.binary, args.account, account)
-        source = operation.mailbox_id(args.folder)
-        ids = run_deletion(operation, args, source)
-        if not ids:
-            print(f"{args.folder} is empty")
-            return 0
-    except (DeleteError, ConfigError, OSError, KeyError, EOFError, tomllib.TOMLDecodeError) as error:
-        print(f"Error: {error}", file=sys.stderr)
-        return 1
-    if args.purge:
-        print(f"Purged {len(ids)} message(s) from {args.folder}")
-    elif args.permanent:
-        print(f"Permanently deleted {len(ids)} message(s) from {args.folder}")
-    else:
-        print(f"Moved {len(ids)} message(s) to Trash")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
