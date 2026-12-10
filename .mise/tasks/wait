@@ -4,7 +4,7 @@
 #USAGE flag "-n --count <n>" default="1" help="Wait for at least N new messages (default: 1)"
 #USAGE flag "--timeout <duration>" default="600" help="Max wait time in seconds (default: 600)"
 #USAGE flag "--interval <seconds>" default="30" help="Poll interval in seconds (default: 30)"
-#USAGE arg "[query]" var=#true default="" help="Optional himalaya query filter (e.g. 'from groups.io')"
+#USAGE arg "[query]" var=#true default="" help="Optional Himalaya search query (e.g. 'from:groups.io')"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run wait --timeout 60" header="Wait up to one minute"
 
@@ -17,28 +17,15 @@ COUNT="${usage_count:-1}"
 INTERVAL="${usage_interval:-30}"
 TIMEOUT="${usage_timeout:-600}"
 
-# Parse optional query (variadic args) — xargs respects mise's shell-quote
-# wrapping so a query like "from groups.io" stays as one arg. read -ra
-# would split it on whitespace.
-QUERY_ARGS=()
-QUERY_COUNT=0
-QUERY_LINES=$(printf '%s' "${usage_query:-}" | xargs printf '%s\n')
-while IFS= read -r arg; do
-  if [ -n "$arg" ]; then
-    QUERY_ARGS+=("$arg")
-    QUERY_COUNT=$((QUERY_COUNT + 1))
-  fi
-done <<< "$QUERY_LINES"
+QUERY=$(printf '%s' "${usage_query:-}" | xargs printf '%s ')
+QUERY=${QUERY% }
 
-# Fetch current envelope IDs from the folder
 get_ids() {
-  if [ "$QUERY_COUNT" -gt 0 ]; then
-    emails_himalaya envelope list -a "$ACCOUNT" -f "$FOLDER" --page-size 1000 -o json ${QUERY_ARGS[@]+"${QUERY_ARGS[@]}"} 2>/dev/null \
-      | jq -r '.[].id'
+  if [ -n "$QUERY" ]; then
+    emails_himalaya --json envelope search -m "$FOLDER" --page-size 1000 -- "$QUERY"
   else
-    emails_himalaya envelope list -a "$ACCOUNT" -f "$FOLDER" --page-size 1000 -o json 2>/dev/null \
-      | jq -r '.[].id'
-  fi
+    emails_himalaya --json envelope list -m "$FOLDER" --page-size 1000
+  fi | jq -r '.envelopes[].id'
 }
 
 debug() {

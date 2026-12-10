@@ -17,15 +17,15 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Exported 1 message(s)"* ]]
   [ "$(cat "$BATS_TEST_TMPDIR/exported/42.eml")" = "raw exported message" ]
-  assert_himalaya_called "message read -a test-agent -f INBOX 42"
+  assert_himalaya_called "message read -m INBOX --raw -- 42"
 }
 
 @test "export: failed listing cannot export partial results or claim an empty folder" {
   cat > "$MOCK_BIN/himalaya" <<'MOCK'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$MOCK_HIMALAYA_CALLS"
-printf 'header\nseparator\nseparator\n| 42 | partial |\n'
-exit 42
+printf '%s\n' '{"envelopes":[{"id":"42"}],"errors":[{"code":"message-unreadable"}]}'
+exit 3
 MOCK
 
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
@@ -37,6 +37,7 @@ MOCK
 }
 
 @test "export: successful empty listing is not an error" {
+  set_mock_response '{"envelopes":[],"total":0,"nextPage":null,"errors":[]}'
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
 
   [ "$status" -eq 0 ]
@@ -47,19 +48,15 @@ MOCK
   cat > "$MOCK_BIN/himalaya" <<'MOCK'
 #!/usr/bin/env bash
 echo "$@" >> "$MOCK_HIMALAYA_CALLS"
-args=("$@")
-if [ "${args[0]:-}" = "-c" ]; then
-  args=("${args[@]:2}")
-fi
-if [ "${args[0]} ${args[1]}" = "message read" ]; then
-  exit 1
-fi
+case "$*" in
+  *'message read'*) exit 1 ;;
+esac
 MOCK
   chmod +x "$MOCK_BIN/himalaya"
 
   run emails export 42 -d "$BATS_TEST_TMPDIR/exported"
 
-  [ "$status" -eq 0 ]
+  [ "$status" -ne 0 ]
   [[ "$output" == *"Failed: 42"* ]]
   [[ "$output" == *"Exported 0 message(s)"* ]]
   [[ "$output" == *"Failed to export 1 message(s)"* ]]

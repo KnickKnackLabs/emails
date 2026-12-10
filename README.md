@@ -11,7 +11,7 @@
 ![shell: bash](https://img.shields.io/badge/shell-bash-4EAA25?style=flat&logo=gnubash&logoColor=white)
 [![runtime: mise](https://img.shields.io/badge/runtime-mise-7c3aed?style=flat)](https://mise.jdx.dev)
 ![commands: 25](https://img.shields.io/badge/commands-25-blue?style=flat)
-[![tests: 177 tests](https://img.shields.io/badge/tests-177%20tests-brightgreen?style=flat)](test/)
+[![tests: 176 tests](https://img.shields.io/badge/tests-176%20tests-brightgreen?style=flat)](test/)
 ![lints: 19](https://img.shields.io/badge/lints-19-blue?style=flat)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat)](LICENSE)
 
@@ -52,6 +52,10 @@ The key design decision is the boundary: account selection belongs to mail confi
 ```bash
 shiv install emails
 ```
+
+Emails 0.9 uses stock Himalaya 3 and Python 3. Existing password-based IMAP/SMTP profiles created by `emails account setup` are translated in memory and used without rewriting the original file. Keep that file private. Custom Himalaya 1 settings that cannot be translated fail explicitly; use a Himalaya 3 account profile for those settings. The v3 profile still uses Emails' per-account GPG policy.
+
+Message IDs are backend-specific. Re-list a mailbox after upgrading instead of reusing saved IDs. Search filters passed to `emails wait` use Himalaya 3 syntax, for example `from:groups.io`. For IMAP, moving to Trash requires MOVE, and permanent deletion requires UIDPLUS. Both operate on explicit UIDs in one selected session. Permanent deletion never expunges unrelated flagged mail.
 
 Set up an explicit account. Passwords come from stdin, so your secret manager stays outside the tool.
 
@@ -106,7 +110,7 @@ emails account default --clear
 
 ## Signing belongs to the account
 
-Mail signing is opt-in per persona. Configure it on the account that should sign mail; override per send only when you mean it.
+Mail signing is opt-in per persona. Emails builds MIME locally and uses GPG to attach a detached `signature.asc` before handing the message to Himalaya. Body text is not interpreted as MML. Configure signing on the account that should sign mail; override per send only when you mean it.
 
 ```bash
 emails account gpg enable work --local-user you@company.com
@@ -188,10 +192,10 @@ The README shows workflows, not a full command catalog. Use `emails <command> --
 
 ## Testing
 
-177 tests across two suites:
+176 tests across two suites:
 
-- **Unit tests (141)** — mock himalaya and test task logic in isolation
-- **Integration tests (36)** — real himalaya against a local maildir backend, full round-trip, no network
+- **Unit tests (140)** — mock himalaya and test task logic in isolation
+- **Integration tests (36)** — stock Himalaya 3 against local Maildir and loopback SMTP
 
 ```bash
 mise run test

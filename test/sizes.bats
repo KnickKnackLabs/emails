@@ -1,128 +1,77 @@
 #!/usr/bin/env bats
-# Tests for emails sizes task
 
 bats_require_minimum_version 1.5.0
 load helpers
 
 setup() {
   setup_agent
-  setup_mock_openssl
-}
+  setup_mock_himalaya
+  export FIXTURE="$BATS_TEST_TMPDIR/envelopes.json"
+  jq -n '[
+    ["101", 10485760, "[Triangle Therapists] Office sublet", "alice@example.com"],
+    ["102", 5242880, "Re: [Triangle Therapists] Another listing", "bob@example.com"],
+    ["103", 1048576, "Fwd: Re: [Triangle Therapists] Forwarded listing", "carol@example.com"],
+    ["104", 204800, "Session: Morning report", "agent@example.com"],
+    ["105", 102400, "session: Evening report", "agent@example.com"]
+  ] | map({id: .[0], size: .[1], subject: .[2], from: [{email: .[3]}]}) |
+  {envelopes: ., total: length, nextPage: null, errors: []}' > "$FIXTURE"
 
-setup_mock_openssl() {
-  export MOCK_BIN="$BATS_TEST_TMPDIR/bin"
-  mkdir -p "$MOCK_BIN"
-
-  cat > "$MOCK_BIN/openssl" <<'MOCK'
+  cat > "$HIMALAYA" <<'MOCK'
 #!/usr/bin/env bash
-cat >/dev/null
-
-if [ "${MOCK_OPENSSL_SCENARIO:-}" = "many-groups" ]; then
-  echo '* 100 EXISTS'
-  for i in $(seq 1 100); do
-    echo "* $i FETCH (UID $i RFC822.SIZE 1024 BODY[HEADER.FIELDS (FROM SUBJECT)] {80}"
-    echo "From: Sender $i <sender$i@example.com>"
-    echo "Subject: Topic $i"
-    echo ')'
-  done
-  echo 'a OK SELECT completed'
-  exit 0
-fi
-
-cat <<'EOF'
-* 8 EXISTS
-* 1 FETCH (UID 101 RFC822.SIZE 10485760 BODY[HEADER.FIELDS (FROM SUBJECT)] {112}
-From: "Alice via groups.io" <alice=gmail.com@groups.io>
-Subject: [Triangle Therapists] Office sublet with photos
-)
-* 2 FETCH (UID 102 RFC822.SIZE 5242880 BODY[HEADER.FIELDS (FROM SUBJECT)] {110}
-From: "Bob via groups.io" <bob=gmail.com@groups.io>
-Subject: Re: [Triangle Therapists] Another office listing
-)
-* 3 FETCH (UID 103 RFC822.SIZE 1048576 BODY[HEADER.FIELDS (FROM SUBJECT)] {112}
-From: "Carol via groups.io" <carol=gmail.com@groups.io>
-Subject: Fwd: Re: [Triangle Therapists] Forwarded listing
-)
-* 4 FETCH (UID 104 RFC822.SIZE 204800 BODY[HEADER.FIELDS (FROM SUBJECT)] {88}
-From: Agent <agent@ricon.family>
-Subject: Session: Morning report
-)
-* 5 FETCH (UID 105 RFC822.SIZE 102400 BODY[HEADER.FIELDS (FROM SUBJECT)] {88}
-From: Agent <agent@ricon.family>
-Subject: session: Evening report
-)
-* 6 FETCH (UID 106 RFC822.SIZE 307200 BODY[HEADER.FIELDS (FROM SUBJECT)] {84}
-From: GitHub <notifications@github.com>
-Subject: FW: [GitHub] Review requested
-)
-* 7 FETCH (UID 107 RFC822.SIZE 204800 BODY[HEADER.FIELDS (FROM SUBJECT)] {83}
-From: Mercury <notifications@mercury.com>
-Subject: Invite reminder
-)
-* 8 FETCH (UID 108 RFC822.SIZE 102400 BODY[HEADER.FIELDS (FROM SUBJECT)] {86}
-From: Melissa Cramer <melissa@growheallove.com>
-Subject: Website feedback
-)
-a OK SELECT completed
-EOF
+case "$*" in
+  *'envelope list'*) jq . -c "$FIXTURE" ;;
+  *'GETQUOTAROOT INBOX'*)
+    printf '%s\n' '{"event":"untagged","kind":"QUOTA","text":"\"\" (STORAGE 1024 4096)"}' \
+      '{"completions":[{"tag":"EQ1","status":"OK"}]}' ;;
+  *) exit 99 ;;
+esac
 MOCK
-  chmod +x "$MOCK_BIN/openssl"
-  export PATH="$MOCK_BIN:$PATH"
 }
 
-@test "sizes: shows largest messages by default" {
+@test "sizes lists the largest messages and limits the number of rows" {
   run emails sizes -f INBOX --top 2
   [ "$status" -eq 0 ]
-  [[ "$output" == *"INBOX:"* ]]
-  [[ "$output" == *"#101"* ]]
-  [[ "$output" == *"10MB"* ]]
-  [[ "$output" == *"#102"* ]]
-  [[ "$output" != *"[Triangle Therapists]"* ]]
+  [[ "$output" == *"INBOX:"* && "$output" == *"#101"* && "$output" == *"10MB"* ]]
+  [[ "$output" == *"#102"* && "$output" != *"#103"* ]]
 }
 
-@test "sizes: all-folder default works under set -u" {
+@test "sizes all-folder default shows mailbox summaries and quota" {
   run emails sizes
   [ "$status" -eq 0 ]
-  [[ "$output" == *"INBOX:"* ]]
-  [[ "$output" == *"Sent:"* ]]
-  [[ "$output" == *"Trash:"* ]]
-  [[ "$output" == *"Archive:"* ]]
+  [[ "$output" == *"INBOX:"* && "$output" == *"Sent:"* && "$output" == *"Trash:"* && "$output" == *"Archive:"* ]]
+  [[ "$output" == *"Quota: 1MB / 4MB (25%)"* ]]
 }
 
-@test "sizes: can group by subject prefix" {
+@test "sizes groups reply and forwarded subjects without changing display case" {
   run emails sizes -f INBOX --group-by subject-prefix --top 3
   [ "$status" -eq 0 ]
-  [[ "$output" == *"16MB"* ]]
-  [[ "$output" == *"   3  [Triangle Therapists]"* ]]
-  [[ "$output" == *"[GitHub]"* ]]
-  [[ "$output" != *"Re:"* ]]
-  [[ "$output" != *"Fwd:"* ]]
+  [[ "$output" == *"   3  [Triangle Therapists]"* && "$output" == *"   2  Session:"* ]]
+  [[ "$output" != *"Re:"* && "$output" != *"Fwd:"* && "$output" != *"session:"* ]]
 }
 
-@test "sizes: normalizes subject-prefix case without changing display spelling" {
-  run emails sizes -f INBOX --group-by subject-prefix --top 5
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"   2  Session:"* ]]
-  [[ "$output" != *"session:"* ]]
-}
-
-@test "sizes: can group by sender" {
+@test "sizes groups by sender" {
   run emails sizes -f INBOX --group-by sender --top 4
   [ "$status" -eq 0 ]
-  [[ "$output" == *"alice=gmail.com@groups.io"* ]]
-  [[ "$output" == *"bob=gmail.com@groups.io"* ]]
-  [[ "$output" == *"agent@ricon.family"* ]]
+  [[ "$output" == *"alice@example.com"* && "$output" == *"bob@example.com"* ]]
+  [[ "$output" == *"   2  agent@example.com"* ]]
 }
 
-@test "sizes: truncates grouped output without BrokenPipeError" {
-  MOCK_OPENSSL_SCENARIO=many-groups run emails sizes -f INBOX --group-by sender --top 3
-  [ "$status" -eq 0 ]
-  [[ "$output" != *"BrokenPipeError"* ]]
-  [ "$(printf '%s\n' "$output" | grep -c '^           └')" -eq 3 ]
+@test "sizes rejects partial pages instead of printing incorrect totals" {
+  jq '.nextPage = "more"' "$FIXTURE" > "$FIXTURE.next"
+  mv "$FIXTURE.next" "$FIXTURE"
+  run emails sizes -f INBOX
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Incomplete size information"* ]]
 }
 
-@test "sizes: rejects unsupported group fields" {
+@test "sizes rejects unsupported group fields" {
   run emails sizes -f INBOX --group-by domain
   [ "$status" -ne 0 ]
-  [[ "$output" == *"Unsupported --group-by 'domain'"* ]]
+  [[ "$output" == *"invalid choice"* ]]
+}
+
+@test "quota reads the IMAP storage result without reimplementing login" {
+  run emails quota
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Storage: 1MB / 4MB (25%)"* ]]
 }

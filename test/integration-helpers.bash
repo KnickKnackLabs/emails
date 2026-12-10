@@ -1,10 +1,9 @@
 # Integration test helpers for emails
 #
-# Uses himalaya's maildir backend + sendmail for a fully local test environment.
-# No network daemons needed — all I/O is filesystem-based.
+# Uses Himalaya v3 Maildir and a loopback-only SMTP sink. No external mail service.
 #
 # Provides:
-#   - setup_maildir()     — creates maildir folders + himalaya config + fake sendmail
+#   - setup_maildir()     — creates Maildir folders, config, and a local SMTP sink
 #   - deposit_message()   — drops a raw message into a maildir folder
 #   - emails()            — runs emails tasks via mise with test config
 #   - MAILDIR_ROOT        — path to the test maildir
@@ -20,7 +19,7 @@ emails() {
 export -f emails
 
 # Create a maildir test environment matching our mxroute folder structure.
-# Sets: MAILDIR_ROOT, HIMALAYA_CONFIG, AGENT, GIT_AUTHOR_EMAIL, FAKE_SENDMAIL_MAILDIR
+# Sets: MAILDIR_ROOT, HIMALAYA_CONFIG, AGENT, GIT_AUTHOR_EMAIL
 setup_maildir() {
   unset EMAILS_CONFIG
   unset EMAILS_ACCOUNT
@@ -36,17 +35,17 @@ setup_maildir() {
     mkdir -p "$MAILDIR_ROOT/$folder"/{cur,new,tmp}
   done
 
-  # Fake sendmail: deposits messages into INBOX/new (simulates delivery)
-  local sendmail="$BATS_TEST_TMPDIR/fake-sendmail.sh"
-  cat > "$sendmail" << 'SCRIPT'
-#!/usr/bin/env bash
-DEST="$FAKE_SENDMAIL_MAILDIR/INBOX/new/$(date +%s).${RANDOM}.$$:2,"
-cat > "$DEST"
-SCRIPT
-  chmod +x "$sendmail"
-  export FAKE_SENDMAIL_MAILDIR="$MAILDIR_ROOT"
+  local port_file="$BATS_TEST_TMPDIR/smtp-port" attempt
+  python3 -B "$REPO_DIR/test/smtp_sink.py" "$MAILDIR_ROOT/INBOX" "$port_file" 3>&- &
+  SMTP_SINK_PID=$!
+  for attempt in {1..50}; do
+    [ ! -s "$port_file" ] || break
+    kill -0 "$SMTP_SINK_PID" || return 1
+    sleep 0.02
+  done
+  [ -s "$port_file" ] || return 1
 
-  # Himalaya config: maildir backend + sendmail for sending
+  # No legacy fields here: probes can also call stock Himalaya directly.
   export HIMALAYA_CONFIG="$BATS_TEST_TMPDIR/himalaya-config.toml"
   cat > "$HIMALAYA_CONFIG" << EOF
 [accounts.test-agent]
@@ -55,20 +54,23 @@ email = "test-agent@ricon.family"
 display-name = "Test Agent"
 downloads-dir = "$BATS_TEST_TMPDIR/downloads"
 
-backend.type = "maildir"
-backend.root-dir = "$MAILDIR_ROOT"
-
-message.send.backend.type = "sendmail"
-message.send.backend.cmd = "$sendmail"
-
-pgp.type = "commands"
-pgp.sign-cmd = "gpg --local-user '<test-agent@ricon.family>' --sign --quiet --armor"
-pgp.decrypt-cmd = "gpg --decrypt --quiet"
-pgp.verify-cmd = "gpg --verify --quiet"
+maildir.root = "$MAILDIR_ROOT"
+mailbox.alias.inbox = "INBOX"
+mailbox.alias.sent = "Sent"
+mailbox.alias.trash = "Trash"
+smtp.server = "smtp://127.0.0.1:$(< "$port_file")"
+message.send.save-copy = true
 EOF
 
   # Keep attachment downloads inside this test's fixture root.
   mkdir -p "$BATS_TEST_TMPDIR/downloads"
+}
+
+teardown() {
+  if [ -n "${SMTP_SINK_PID:-}" ]; then
+    kill "$SMTP_SINK_PID"
+    wait "$SMTP_SINK_PID" || [ "$?" -eq 143 ]
+  fi
 }
 
 # Deposit a raw email into a maildir folder.
@@ -82,6 +84,7 @@ deposit_message() {
   local body="This is a test message with sufficient body content for testing purposes."
   local message_id=""
   local date=""
+  local signed=false
 
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -92,6 +95,7 @@ deposit_message() {
       --body)    body="$2"; shift 2 ;;
       --message-id) message_id="$2"; shift 2 ;;
       --date)    date="$2"; shift 2 ;;
+      --signed)  signed=true; shift ;;
       *) echo "Unknown arg: $1" >&2; return 1 ;;
     esac
   done
@@ -109,10 +113,24 @@ Subject: $subject
 Date: $date
 Message-ID: $message_id
 MIME-Version: 1.0
+EOF
+  if $signed; then
+    cat >> "$MAILDIR_ROOT/$folder/new/$filename" << EOF
+Content-Type: multipart/signed; protocol="application/pgp-signature"; boundary="fixture"
+
+--fixture
 Content-Type: text/plain; charset=utf-8
 
 $body
+--fixture
+Content-Type: application/pgp-signature
+
+mocked detached signature
+--fixture--
 EOF
+  else
+    printf 'Content-Type: text/plain; charset=utf-8\n\n%s\n' "$body" >> "$MAILDIR_ROOT/$folder/new/$filename"
+  fi
 
   # Return the filename for reference
   echo "$filename"
@@ -127,7 +145,7 @@ maildir_count() {
 }
 
 # Create a mock gpg binary that returns canned output.
-# Write the desired gpg stderr output to $GPG_MOCK_RESPONSE_FILE before calling emails read.
+# Write the GnuPG status-fd output to $GPG_MOCK_RESPONSE_FILE before calling emails read.
 # If $GPG_MOCK_RESPONSE_FILE is absent or empty, the mock exits 2 (no OpenPGP data).
 setup_mock_gpg() {
   local mock_bin="$BATS_TEST_TMPDIR/mock-bin"
@@ -136,7 +154,8 @@ setup_mock_gpg() {
   cat > "$mock_bin/gpg" << 'MOCK'
 #!/usr/bin/env bash
 if [ -f "$GPG_MOCK_RESPONSE_FILE" ] && [ -s "$GPG_MOCK_RESPONSE_FILE" ]; then
-  cat "$GPG_MOCK_RESPONSE_FILE" >&2
+  printf '[GNUPG:] VALIDSIG test-fingerprint\n'
+  printf '[GNUPG:] GOODSIG test-key %s\n' "$(< "$GPG_MOCK_RESPONSE_FILE")"
   exit 0
 fi
 echo "gpg: no valid OpenPGP data found" >&2
@@ -149,6 +168,6 @@ MOCK
 # Get the envelope ID of the most recent message via himalaya
 latest_envelope_id() {
   local folder="${1:-INBOX}"
-  himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -f "$folder" --page-size 1 2>/dev/null \
-    | tail -n +4 | head -1 | awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2}'
+  himalaya -c "$HIMALAYA_CONFIG" -a "$AGENT" --json envelope list -m "$folder" --page-size 1 \
+    | jq -er '.envelopes[0].id'
 }

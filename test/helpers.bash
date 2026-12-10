@@ -52,11 +52,15 @@ message.send.backend.encryption.type = "tls"
 message.send.backend.login = "test-agent@ricon.family"
 message.send.backend.auth.type = "password"
 message.send.backend.auth.raw = "fake-password"
+EOF
+  if [ "${1:-}" != '--unsigned' ]; then
+    cat >> "$HIMALAYA_CONFIG" <<'EOF'
 pgp.type = "commands"
 pgp.sign-cmd = "gpg --local-user '<test-agent@ricon.family>' --sign --quiet --armor"
 pgp.decrypt-cmd = "gpg --decrypt --quiet"
 pgp.verify-cmd = "gpg --verify --quiet"
 EOF
+  fi
 
   # Keep attachment downloads inside this test's fixture root.
   mkdir -p "$BATS_TEST_TMPDIR/downloads"
@@ -94,9 +98,19 @@ if [ "${args[0]:-}" = "-c" ]; then
   args=("${args[@]:2}")
 fi
 
-if [ "${args[0]:-} ${args[1]:-}" = "template send" ]; then
-  cat >> "$MOCK_HIMALAYA_STDIN"
+if [ "${args[0]:-}" = "-a" ]; then
+  args=("${args[@]:2}")
 fi
+if [ "${args[0]:-}" = "--json" ]; then
+  args=("${args[@]:1}")
+fi
+
+case "${args[0]:-} ${args[1]:-}" in
+  'message send')
+    cat -- "${args[2]}" >> "$MOCK_HIMALAYA_STDIN" || exit
+    printf '%s\n' '{"sent":true,"saved":false,"errors":[]}'
+    exit ;;
+esac
 
 # Read canned response if set
 if [ -n "${MOCK_HIMALAYA_RESPONSE:-}" ] && [ -f "$MOCK_HIMALAYA_RESPONSE" ]; then

@@ -204,6 +204,15 @@ read / list / send / reply through exactly one selected account`}</CodeBlock>
       <CodeBlock lang="bash">{`shiv install emails`}</CodeBlock>
 
       <Paragraph>
+        {"Emails 0.9 uses stock Himalaya 3 and Python 3. Existing password-based IMAP/SMTP profiles created by "}<Code>emails account setup</Code>
+        {" are translated in memory and used without rewriting the original file. Keep that file private. Custom Himalaya 1 settings that cannot be translated fail explicitly; use a Himalaya 3 account profile for those settings. The v3 profile still uses Emails' per-account GPG policy."}
+      </Paragraph>
+      <Paragraph>
+        {"Message IDs are backend-specific. Re-list a mailbox after upgrading instead of reusing saved IDs. Search filters passed to "}<Code>emails wait</Code>
+        {" use Himalaya 3 syntax, for example "}<Code>from:groups.io</Code>{". For IMAP, moving to Trash requires MOVE, and permanent deletion requires UIDPLUS. Both operate on explicit UIDs in one selected session. Permanent deletion never expunges unrelated flagged mail."}
+      </Paragraph>
+
+      <Paragraph>
         {"Set up an explicit account. Passwords come from stdin, so your secret manager stays outside the tool."}
       </Paragraph>
 
@@ -278,7 +287,8 @@ emails account default --clear`}</CodeBlock>
 
     <Section title="Signing belongs to the account">
       <Paragraph>
-        {"Mail signing is opt-in per persona. Configure it on the account that should sign mail; override per send only when you mean it."}
+        {"Mail signing is opt-in per persona. Emails builds MIME locally and uses GPG to attach a detached "}<Code>signature.asc</Code>
+        {" before handing the message to Himalaya. Body text is not interpreted as MML. Configure signing on the account that should sign mail; override per send only when you mean it."}
       </Paragraph>
 
       <CodeBlock lang="bash">{`emails account gpg enable work --local-user you@company.com
@@ -383,7 +393,7 @@ emails send --account work --to client@example.com --subject "Follow-up" --html 
         </Item>
         <Item>
           <Bold>{`Integration tests (${integrationTests})`}</Bold>
-          {" — real himalaya against a local maildir backend, full round-trip, no network"}
+          {" — stock Himalaya 3 against local Maildir and loopback SMTP"}
         </Item>
       </List>
 

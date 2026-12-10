@@ -19,28 +19,21 @@ PAGE="${usage_page:-1}"
 UNREAD="${usage_unread:-false}"
 COUNT_ONLY="${usage_count:-false}"
 
-# Build command argv explicitly so Bash 3.2 does not trip over empty arrays with set -u.
-LIST_CMD=(envelope list -a "$ACCOUNT" -f "$FOLDER" -p "$PAGE" -w 120 --page-size "$((LIMIT + 1))")
-COUNT_CMD=(envelope list -a "$ACCOUNT" -f "$FOLDER" -w 120 --page-size 10000)
-if [ "$UNREAD" = "true" ]; then
-  LIST_CMD+=(not flag seen)
-  COUNT_CMD+=(not flag seen)
+if [[ ! "$LIMIT" =~ ^[1-9][0-9]*$ || ! "$PAGE" =~ ^[1-9][0-9]*$ ]]; then
+  email_fail 'Error: limit and page must be positive integers'
+  exit 1
 fi
 
-# Fetch one extra to detect if there are more messages beyond the limit.
-OUTPUT=$(emails_himalaya ${LIST_CMD[@]+"${LIST_CMD[@]}"})
-
-# Count data rows (skip 3 header rows: blank + column headers + separator)
-DATA_ROWS=$(echo "$OUTPUT" | tail -n +4 | wc -l | tr -d ' ')
-
-if [ "$COUNT_ONLY" = "true" ]; then
-  COUNT_OUTPUT=$(emails_himalaya ${COUNT_CMD[@]+"${COUNT_CMD[@]}"})
-  echo "$COUNT_OUTPUT" | tail -n +4 | wc -l | tr -d ' '
-else
-  echo "$OUTPUT" | head -$((LIMIT + 3))
-  if [ "$DATA_ROWS" -gt "$LIMIT" ]; then
-    echo "(showing $LIMIT, more available — use -n or -p to see more)"
+if [ "$COUNT_ONLY" = true ]; then
+  if [ "$UNREAD" = true ]; then
+    emails_himalaya --json envelope search -m "$FOLDER" --page-size 0 -- 'is:unread' \
+      | jq -e '.envelopes | length'
+  else
+    emails_himalaya --json envelope list -m "$FOLDER" --page-size 0 \
+      | jq -e '.total // (.envelopes | length)'
   fi
-  echo ""
-  echo "Flags: * = unread, @ = has attachment"
+elif [ "$UNREAD" = true ]; then
+  emails_himalaya envelope search -m "$FOLDER" -p "$PAGE" --page-size "$LIMIT" -- 'is:unread'
+else
+  emails_himalaya envelope list -m "$FOLDER" -p "$PAGE" --page-size "$LIMIT" --has-attachment
 fi

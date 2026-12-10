@@ -22,6 +22,6 @@ setup() {
   [[ "$output" != *"Archive me"* ]]
 
   # Present in Archive
-  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -f Archive --page-size 100 2>/dev/null
+  run himalaya -c "$HIMALAYA_CONFIG" envelope list -a "$AGENT" -m Archive --page-size 100 2>/dev/null
   [[ "$output" == *"Archive me"* ]]
 }

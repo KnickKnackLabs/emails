@@ -119,15 +119,7 @@ EOF
   [[ "$output" == *"Email config not found"* ]]
 }
 
-@test "lib: extracts IMAP password when NEED_IMAP=1" {
-  write_config
-
-  run bash -c 'NEED_IMAP=1 source "$REPO_DIR/lib/email.sh" && echo "$PASS"'
-  [ "$status" -eq 0 ]
-  [ "$output" = "kkl-pass" ]
-}
-
-@test "lib: PASS is empty when NEED_IMAP not set" {
+@test "lib: does not expose the IMAP password in a shell variable" {
   write_config
 
   run bash -c 'source "$REPO_DIR/lib/email.sh" && echo "PASS=${PASS:-empty}"'

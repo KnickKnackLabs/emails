@@ -28,25 +28,13 @@ while IFS= read -r id; do
   fi
 done <<< "$ID_LINES"
 
-if [ "$IDS_COUNT" -gt 0 ]; then
-  for id in ${IDS[@]+"${IDS[@]}"}; do
-    if [[ ! "$id" =~ ^[0-9]+$ ]]; then
-      echo "Error: IDs must be numeric (got: $id)"
-      exit 1
-    fi
-  done
-fi
-
-# Create destination directory
-mkdir -p "$DEST"
-
-# Get message IDs
+# Get message IDs.
 if [ "$IDS_COUNT" -eq 0 ] || [ "$ALL" = "true" ]; then
   echo "Fetching message list from $FOLDER..."
   IDS=()
   IDS_COUNT=0
-  ID_LINES=$(emails_himalaya envelope list -a "$ACCOUNT" -f "$FOLDER" --page-size "$LIMIT" 2>/dev/null \
-    | awk -F'|' 'NR > 3 {gsub(/^[ \t]+|[ \t]+$/, "", $2); if ($2 ~ /^[0-9]+$/) print $2}')
+  ID_LINES=$(emails_himalaya --json envelope list -m "$FOLDER" --page-size "$LIMIT" \
+    | jq -r '.envelopes[].id')
   while IFS= read -r id; do
     if [ -n "$id" ]; then
       IDS+=("$id")
@@ -60,21 +48,43 @@ if [ "$IDS_COUNT" -eq 0 ]; then
   exit 0
 fi
 
+for ID in ${IDS[@]+"${IDS[@]}"}; do
+  if [[ ! "$ID" =~ ^[[:alnum:]_.,:+=#@%~-]+$ ]]; then
+    email_fail 'Error: message ID cannot be used as an export filename'
+    exit 1
+  fi
+done
+
+mkdir -p -- "$DEST"
+DEST=$(cd -- "$DEST" && pwd -P)
 echo "Exporting $IDS_COUNT message(s) from $FOLDER to $DEST..."
+
+export_message() (
+  local partial
+  partial=$(mktemp "$DEST/.emails-export.XXXXXX") || return
+  trap 'rm -f -- "$partial"' EXIT
+  emails_himalaya message read -m "$FOLDER" --raw -- "$1" > "$partial" || return
+  python3 -B -c 'import os, sys; os.link(sys.argv[1], sys.argv[2])' "$partial" "$DEST/$1.eml"
+)
 
 EXPORTED=0
 FAILED=0
 for ID in ${IDS[@]+"${IDS[@]}"}; do
-  if emails_himalaya message read -a "$ACCOUNT" -f "$FOLDER" "$ID" > "$DEST/$ID.eml" 2>/dev/null; then
+  if [ -e "$DEST/$ID.eml" ] || [ -L "$DEST/$ID.eml" ]; then
+    printf '  Skipped existing file: %s.eml\n' "$ID" >&2
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+  if export_message "$ID"; then
     EXPORTED=$((EXPORTED + 1))
   else
-    echo "  Failed: $ID"
-    rm -f "$DEST/$ID.eml"
+    printf '  Failed: %s\n' "$ID" >&2
     FAILED=$((FAILED + 1))
   fi
 done
 
 echo "Exported $EXPORTED message(s) to $DEST"
-if [ $FAILED -gt 0 ]; then
-  echo "Failed to export $FAILED message(s)"
+if [ "$FAILED" -gt 0 ]; then
+  email_fail "Failed to export $FAILED message(s)"
+  exit 1
 fi

@@ -8,12 +8,11 @@
 #   ACCOUNT_EMAIL      Resolved account email address
 #   ACCOUNT_DOWNLOADS_DIR  Downloads dir for the resolved account
 #
-# When sourced with NEED_IMAP=1, also sets: PASS
-#
 # Usage: source "$MISE_CONFIG_ROOT/lib/email.sh"
 
 export RUST_LOG=error
 HIMALAYA_BIN="${HIMALAYA:-himalaya}"
+EMAILS_LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 
 email_fail() {
   echo "$*" >&2
@@ -254,14 +253,53 @@ if [ -z "$ACCOUNT_DOWNLOADS_DIR" ]; then
 fi
 
 emails_himalaya() {
-  "$HIMALAYA_BIN" -c "$CONFIG_FILE" "$@"
+  python3 -B "$EMAILS_LIB_DIR/himalaya_config.py" \
+    "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" -- "$@"
 }
 
-# IMAP password — only extracted when caller needs direct IMAP access.
-if [ "${NEED_IMAP:-0}" = "1" ]; then
-  PASS="$(email_account_field "$ACCOUNT" backend.auth.raw)"
-  if [ -z "$PASS" ]; then
-    echo "Could not read email password for account '$ACCOUNT' from config" >&2
-    return 1 2>/dev/null || exit 1
+# Complete composition before starting SMTP. Never retry a partial send receipt.
+email_send_message() (
+  set -o pipefail
+  local draft receipt signing=auto subtype=plain attachment attachment_lines
+  local -a attachment_args=()
+
+  if [ "${usage_sign:-false}" = true ] && [ "${usage_no_sign:-false}" = true ]; then
+    email_fail 'Error: use either --sign or --no-sign, not both'
+    return 1
+  elif [ "${usage_sign:-false}" = true ]; then
+    signing=required
+  elif [ "${usage_no_sign:-false}" = true ]; then
+    signing=disabled
   fi
-fi
+  if [ "${usage_html:-false}" = true ]; then
+    subtype=html
+  fi
+  attachment_lines=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n') || return
+  while IFS= read -r attachment; do
+    if [ -n "$attachment" ]; then
+      if [ ! -f "$attachment" ]; then
+        email_fail "Error: Attachment not found: $attachment"
+        return 1
+      fi
+      attachment_args+=("--attach=$attachment")
+    fi
+  done <<< "$attachment_lines"
+
+  draft=$(mktemp "${TMPDIR:-/tmp}/emails-draft.XXXXXX") || return
+  trap 'rm -f -- "$draft"' EXIT
+  python3 -B "$EMAILS_LIB_DIR/compose_message.py" \
+    --config "$CONFIG_FILE" --account "$ACCOUNT" --from "$ACCOUNT_FROM" \
+    --subtype "$subtype" --signing "$signing" \
+    ${attachment_args[@]+"${attachment_args[@]}"} "$@" > "$draft" || return
+
+  if ! receipt=$(emails_himalaya --json message send "$draft"); then
+    printf '%s\n' "$receipt" >&2
+    email_fail 'Error: Send did not report full success. Check delivery before retrying.'
+    return 1
+  fi
+  if ! jq -e '.sent == true and .errors == []' <<< "$receipt" > /dev/null; then
+    printf '%s\n' "$receipt" >&2
+    email_fail 'Error: Send did not confirm delivery. Check the receipt before retrying.'
+    return 1
+  fi
+)

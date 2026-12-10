@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # Tests for emails wait task — specifically the variadic-query arg handling.
 #
-# wait's query is passed through to `himalaya envelope list <QUERY...>` and
-# needs to preserve multi-word quoted values as single arguments. Under the
-# old read -ra pattern, `emails wait --query "from groups.io"` would split
-# into ["from", "groups.io"] — two args, not one phrase query.
+# Himalaya v3 takes its search expression as a single positional argument.
+# The public task joins query arguments without evaluating shell syntax.
 
 bats_require_minimum_version 1.5.0
 load helpers
@@ -12,10 +10,7 @@ load helpers
 setup() {
   setup_agent
   setup_mock_himalaya
-  # Mock himalaya to return empty "-o json" output immediately, so wait's
-  # initial snapshot is stable and the task has something to exit from
-  # cleanly on --timeout 0.
-  set_mock_response '[]'
+  set_mock_response '{"envelopes":[],"total":0,"nextPage":null,"errors":[]}'
 }
 
 # wait's contract: --timeout 0 means "poll forever", --timeout 1 + --interval 1
@@ -36,8 +31,7 @@ setup() {
   run emails wait --timeout 1 --interval 1 "from groups.io" 'subject "hello";rm'
   [ "$status" -eq 0 ]
   run cat "$MOCK_HIMALAYA_ARGV_CALLS"
-  [[ "$output" == *$'\t14:from groups.io'* ]]
-  [[ "$output" == *$'\t18:subject "hello";rm'* ]]
+  [[ "$output" == *$'\t33:from groups.io subject "hello";rm'* ]]
 }
 
 @test "wait: empty --query omits query args from himalaya call" {
@@ -46,4 +40,6 @@ setup() {
   run cat "$MOCK_HIMALAYA_ARGV_CALLS"
   [[ "$output" == *$'\t2:-c\t'* ]]
   [[ "$output" != *$'\t0:'* ]]
+  assert_himalaya_called 'envelope list'
+  ! grep -q 'envelope search' "$MOCK_HIMALAYA_CALLS"
 }

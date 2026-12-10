@@ -39,6 +39,11 @@ jobs:
       - name: Run integration tests
         run: mise run test-integration
 
+      - name: Run Python unit and protocol tests
+        env:
+          HIMALAYA_V3_TEST_BINARY: himalaya
+        run: mise exec -- python3 -B -m unittest discover -s test -p '*_test.py' -v
+
       - name: Run component tests
         run: bun test src/
 
