@@ -3,6 +3,7 @@
 #USAGE arg "[account]" default="" help="Account name to make default"
 #USAGE flag "--clear" default=#false help="Clear all account defaults"
 #USAGE example "mise run account:default work" header="Choose the default account"
+#USAGE example "mise run account:default --clear" header="Clear the default account"
 
 set -euo pipefail
 
@@ -23,8 +24,7 @@ if [[ "$CLEAR" = "true" ]]; then
   fi
 else
   if [[ -z "$ACCOUNT_NAME" ]]; then
-    echo "Usage: emails account default <account>" >&2
-    echo "       emails account default --clear" >&2
+    echo "ERROR: provide an account or --clear" >&2
     exit 1
   fi
   if ! email_account_exists "$ACCOUNT_NAME"; then

@@ -11,6 +11,8 @@
 #USAGE flag "--no-sign" default=#false help="Send without GPG signing even if the account has GPG configured"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run reply 42 --body reply.txt" header="Reply from a body file"
+#USAGE example "mise run reply 42 < reply.txt" header="Read a reply from stdin"
+#USAGE example "mise run reply 42 --body reply.txt --attach file.pdf" header="Reply with an attachment"
 
 validate_reply_arguments() {
   local id="$1" positional_body="$2" flagged_body="$3"
@@ -21,17 +23,7 @@ validate_reply_arguments() {
   fi
 
   if [[ -z "$id" ]]; then
-    cat <<'USAGE'
-Usage: emails reply <id> [body]
-
-Examples:
-  emails reply 42 'Thanks for the info!'
-  emails reply 42 --body 'Thanks for the info!'
-  echo 'Thanks!' | emails reply 42
-  emails reply 42 'body' -a /path/to/file.pdf
-
-Find message IDs with: emails list
-USAGE
+    echo "Error: Message ID must not be empty"
     return 1
   fi
 }

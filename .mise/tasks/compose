@@ -9,7 +9,7 @@ set -euo pipefail
 FILE="${usage_file:-$1}"
 
 if [[ -z "$FILE" ]]; then
-  echo "Usage: emails compose <file.tsx> [--arg value ...]" >&2
+  echo "Error: TSX file path must not be empty" >&2
   exit 1
 fi
 

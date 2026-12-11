@@ -15,6 +15,9 @@
 #USAGE flag "--no-sign" default=#false help="Send without GPG signing even if the account has GPG configured"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run send --to user@example.com --subject Update --body body.txt" header="Send from a body file"
+#USAGE example "mise run send --to user@example.com --cc other@example.com --subject Update < body.txt" header="Send from stdin with a CC"
+#USAGE example "mise run send --file email.json" header="Send from a JSON message file"
+#USAGE example "mise run send --to user@example.com --subject Update --html --body body.html" header="Send an HTML message"
 
 set -euo pipefail
 
@@ -123,30 +126,7 @@ if [[ "$TO_COUNT" -gt 0 ]]; then
 fi
 
 if [[ -z "$TO_ADDRS" ]] || [[ -z "$SUBJECT" ]]; then
-  echo "Usage: emails send --to <to> --subject <subject> [body options]"
-  echo ""
-  echo "Preferred (explicit flags):"
-  echo "  emails send --to user@example.com --subject 'Update' -b body.txt"
-  echo "  emails send --to user@example.com --subject 'Update' < body.txt"
-  echo "  emails send --file email.json"
-  echo ""
-  echo "Positional form (compatible, prefer flags for new scripts):"
-  echo "  emails send user@example.com 'Update' 'inline body'"
-  echo ""
-  echo "CC:"
-  echo "  emails send --to user@example.com --cc other@example.com --subject 'Update' -b body.txt"
-  echo ""
-  echo "HTML:"
-  echo "  emails send --to user@example.com --subject 'Update' --html -b file.html"
-  echo ""
-  echo "Accounts and signing:"
-  echo "  emails send --account kkl --to client@example.com --subject 'Update' -b body.html --html"
-  echo "  emails send --sign --to user@example.com --subject 'Signed update' -b body.txt"
-  echo ""
-  echo "JSON file (to/subject/body/cc fields):"
-  echo "  emails send --file email.json"
-  echo ""
-  echo "Messages are signed only when the selected account has GPG configured, or --sign is used."
+  echo "Error: A recipient and subject are required. See 'emails send --help'."
   exit 1
 fi
 
