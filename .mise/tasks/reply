@@ -44,6 +44,26 @@ validate_reply_body() {
   fi
 }
 
+prepare_reply_body() {
+  local text="$1" allow_short="$2" output_variable="$3"
+
+  if [[ -n "$text" && -f "$text" ]]; then
+    text=$(cat "$text") || return
+  fi
+
+  if [[ -z "$text" ]]; then
+    if [[ -t 0 ]]; then
+      echo "Enter reply body (Ctrl+D when done):"
+    fi
+    text=$(cat) || return
+  fi
+
+  validate_reply_body "$text" "$allow_short" || return
+
+  # Assign the body without capturing the prompt or validation messages.
+  printf -v "$output_variable" '%s' "$text"
+}
+
 format_reply_cc() {
   local raw_cc="$1" cc_lines cc
   local -a addresses=()
@@ -59,6 +79,23 @@ format_reply_cc() {
   fi
 }
 
+send_threaded_reply() (
+  local id="$1" reply_body="$2"
+  local binary="$3" config="$4" account="$5" attachment_paths="$6"
+  shift 6
+
+  local original
+  original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX") || return
+  trap 'rm -f -- "$original"' EXIT
+
+  # Fetch the original without marking it seen.
+  email_run_himalaya "$binary" "$config" "$account" message read --raw -- "$id" > "$original" || return
+
+  printf '%s' "$reply_body" | email_send_message \
+    "$binary" "$config" "$account" "$attachment_paths" \
+    "--reply-to-message=$original" "$@"
+)
+
 main() (
   set -euo pipefail
 
@@ -70,19 +107,8 @@ main() (
   local positional_body="${usage_body_arg:-}" flagged_body="${usage_body:-}"
   validate_reply_arguments "$id" "$positional_body" "$flagged_body"
 
-  local body="${flagged_body:-$positional_body}"
-  if [[ -n "$body" && -f "$body" ]]; then
-    body=$(cat "$body")
-  fi
-
-  if [[ -z "$body" ]]; then
-    if [[ -t 0 ]]; then
-      echo "Enter reply body (Ctrl+D when done):"
-    fi
-    body=$(cat)
-  fi
-
-  validate_reply_body "$body" "${usage_allow_short:-false}"
+  local body
+  prepare_reply_body "${flagged_body:-$positional_body}" "${usage_allow_short:-false}" body
 
   local cc_addresses signing subtype=plain attachment_paths
   cc_addresses=$(format_reply_cc "${usage_cc:-}")
@@ -92,16 +118,10 @@ main() (
   fi
   attachment_paths=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n')
 
-  # Fetch the original without marking it seen.
-  local original
-  original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX")
-  trap 'rm -f -- "$original"' EXIT
-  emails_himalaya message read --raw -- "$id" > "$original"
-
-  printf '%s' "$body" | email_send_message \
+  send_threaded_reply "$id" "$body" \
     "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" "$attachment_paths" \
     "--from=$ACCOUNT_FROM" "--subtype=$subtype" "--signing=$signing" \
-    "--reply-to-message=$original" "--own-address=$ACCOUNT_EMAIL" "--cc=$cc_addresses"
+    "--own-address=$ACCOUNT_EMAIL" "--cc=$cc_addresses"
 
   echo "Reply sent"
 )
