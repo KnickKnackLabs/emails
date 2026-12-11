@@ -11,87 +11,119 @@
 #USAGE flag "--no-sign" default=#false help="Send without GPG signing even if the account has GPG configured"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run reply 42 --body reply.txt" header="Reply from a body file"
+#USAGE example "mise run reply 42 < reply.txt" header="Read a reply from stdin"
+#USAGE example "mise run reply 42 --body reply.txt --attach file.pdf" header="Reply with an attachment"
 
-set -euo pipefail
+validate_reply_arguments() {
+  local id="$1" positional_body="$2" flagged_body="$3"
 
-# shellcheck source=lib/email.sh
-source "$MISE_CONFIG_ROOT/lib/email.sh"
-: "${ACCOUNT:?email account resolution failed}"
-
-ID="$usage_id"
-
-# Body from positional arg or -b/--body flag. The positional arg is named
-# `body_arg` so it does not collide with the flag's `usage_body`; defaults on
-# both values clear inherited parent `usage_*` env.
-BODY_ARG="${usage_body_arg:-}"
-BODY_FLAG="${usage_body:-}"
-if [[ -n "$BODY_ARG" ]] && [[ -n "$BODY_FLAG" ]]; then
-  echo "Error: Provide reply body either positionally or with -b/--body, not both"
-  exit 1
-fi
-BODY="${BODY_FLAG:-$BODY_ARG}"
-
-if [[ -z "$ID" ]]; then
-  echo "Usage: emails reply <id> [body]"
-  echo ""
-  echo "Examples:"
-  echo "  emails reply 42 'Thanks for the info!'"
-  echo "  emails reply 42 --body 'Thanks for the info!'"
-  echo "  echo 'Thanks!' | emails reply 42"
-  echo "  emails reply 42 'body' -a /path/to/file.pdf"
-  echo ""
-  echo "Find message IDs with: emails list"
-  exit 1
-fi
-
-# If BODY looks like a file path and the file exists, read its contents
-if [[ -n "$BODY" ]] && [[ -f "$BODY" ]]; then
-  BODY=$(cat "$BODY")
-fi
-
-# Read body from stdin if not provided via flag
-if [[ -z "$BODY" ]]; then
-  if [[ -t 0 ]]; then
-    echo "Enter reply body (Ctrl+D when done):"
+  if [[ -n "$positional_body" && -n "$flagged_body" ]]; then
+    echo "Error: Provide reply body either positionally or with -b/--body, not both"
+    return 1
   fi
-  BODY=$(cat)
-fi
 
-if [[ -z "$BODY" ]]; then
-  echo "Error: Reply body is required"
-  exit 1
-fi
-
-# Guard against suspiciously short messages
-BODY_LEN=${#BODY}
-if [[ "$BODY_LEN" -lt 50 ]] && [[ "${usage_allow_short:-false}" != "true" ]]; then
-  echo "Error: Reply body seems too short ($BODY_LEN chars)."
-  echo "If intentional, re-run with --allow-short"
-  exit 1
-fi
-
-# Add CC recipients if specified.
-CCS=()
-CC_COUNT=0
-CC_LINES=$(printf '%s' "${usage_cc:-}" | xargs printf '%s\n')
-while IFS= read -r cc; do
-  if [[ -n "$cc" ]]; then
-    CCS+=("$cc")
-    CC_COUNT=$((CC_COUNT + 1))
+  if [[ -z "$id" ]]; then
+    echo "Error: Message ID must not be empty"
+    return 1
   fi
-done <<< "$CC_LINES"
+}
 
-CC_ADDRS=""
-if [[ "$CC_COUNT" -gt 0 ]]; then
-  CC_ADDRS=$(printf '%s\n' ${CCS[@]+"${CCS[@]}"} | paste -sd ',' - | sed 's/,/, /g')
-fi
+validate_reply_body() {
+  local body="$1" allow_short="$2"
+  local length=${#body}
 
-# Resolve all inputs before reading the original; leave its seen flag alone.
-original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX")
-trap 'rm -f -- "$original"' EXIT
-emails_himalaya message read --raw -- "$ID" > "$original"
+  if [[ -z "$body" ]]; then
+    echo "Error: Reply body is required"
+    return 1
+  fi
 
-printf '%s' "$BODY" | email_send_message \
-  "--reply-to-message=$original" "--own-address=$ACCOUNT_EMAIL" "--cc=$CC_ADDRS"
+  if [[ "$length" -lt 50 && "$allow_short" != true ]]; then
+    echo "Error: Reply body seems too short ($length chars)."
+    echo "If intentional, re-run with --allow-short"
+    return 1
+  fi
+}
 
-echo "Reply sent"
+prepare_reply_body() {
+  local text="$1" allow_short="$2" output_variable="$3"
+
+  if [[ -n "$text" && -f "$text" ]]; then
+    text=$(cat "$text") || return
+  fi
+
+  if [[ -z "$text" ]]; then
+    if [[ -t 0 ]]; then
+      echo "Enter reply body (Ctrl+D when done):"
+    fi
+    text=$(cat) || return
+  fi
+
+  validate_reply_body "$text" "$allow_short" || return
+
+  # Assign the body without capturing the prompt or validation messages.
+  printf -v "$output_variable" '%s' "$text"
+}
+
+format_reply_cc() {
+  local raw_cc="$1" cc_lines cc
+  local -a addresses=()
+
+  cc_lines=$(printf '%s' "$raw_cc" | xargs printf '%s\n') || return
+  while IFS= read -r cc; do
+    [[ -n "$cc" ]] || continue
+    addresses+=("$cc")
+  done <<< "$cc_lines"
+
+  if [[ -n "${addresses[0]:-}" ]]; then
+    printf '%s\n' ${addresses[@]+"${addresses[@]}"} | paste -sd ',' - | sed 's/,/, /g'
+  fi
+}
+
+send_threaded_reply() (
+  local id="$1" reply_body="$2"
+  local binary="$3" config="$4" account="$5" attachment_paths="$6"
+  shift 6
+
+  local original
+  original=$(mktemp "${TMPDIR:-/tmp}/emails-original.XXXXXX") || return
+  trap 'rm -f -- "$original"' EXIT
+
+  # Fetch the original without marking it seen.
+  email_run_himalaya "$binary" "$config" "$account" message read --raw -- "$id" > "$original" || return
+
+  printf '%s' "$reply_body" | email_send_message \
+    "$binary" "$config" "$account" "$attachment_paths" \
+    "--reply-to-message=$original" "$@"
+)
+
+main() (
+  set -euo pipefail
+
+  # shellcheck source=lib/email.sh
+  source "$MISE_CONFIG_ROOT/lib/email.sh"
+  : "${ACCOUNT:?email account resolution failed}"
+
+  local id="$usage_id"
+  local positional_body="${usage_body_arg:-}" flagged_body="${usage_body:-}"
+  validate_reply_arguments "$id" "$positional_body" "$flagged_body"
+
+  local body
+  prepare_reply_body "${flagged_body:-$positional_body}" "${usage_allow_short:-false}" body
+
+  local cc_addresses signing subtype=plain attachment_paths
+  cc_addresses=$(format_reply_cc "${usage_cc:-}")
+  signing=$(email_signing_mode "${usage_sign:-false}" "${usage_no_sign:-false}")
+  if [[ "${usage_html:-false}" = true ]]; then
+    subtype=html
+  fi
+  attachment_paths=$(printf '%s' "${usage_attach:-}" | xargs printf '%s\n')
+
+  send_threaded_reply "$id" "$body" \
+    "$HIMALAYA_BIN" "$CONFIG_FILE" "$ACCOUNT" "$attachment_paths" \
+    "--from=$ACCOUNT_FROM" "--subtype=$subtype" "--signing=$signing" \
+    "--own-address=$ACCOUNT_EMAIL" "--cc=$cc_addresses"
+
+  echo "Reply sent"
+)
+
+main "$@"

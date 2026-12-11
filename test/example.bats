@@ -8,13 +8,17 @@ setup() {
   setup_agent
 }
 
-@test "example: lists available examples" {
+@test "example: lists available examples and keeps instructions in help" {
   run emails example
   [[ "$status" -eq 0 ]]
   [[ "$output" == *"Available email examples"* ]]
   [[ "$output" == *"business-letter"* ]]
   [[ "$output" == *"session-report"* ]]
-  [[ "$output" == *"emails example business-letter > draft.tsx"* ]]
+  [[ "$output" != *"Usage:"* ]]
+
+  run emails example --help
+  [[ "$status" -eq 0 ]]
+  [[ "$output" == *"mise run example business-letter > draft.tsx"* ]]
 }
 
 @test "example: emits business-letter TSX that composes" {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Archive email message(s)"
-#USAGE arg "<id>" help="Message ID to archive"
+#USAGE arg "<id>" help="Message ID to archive (find IDs with emails list)"
 #USAGE flag "--account <account>" default="" help="Email account to use"
 #USAGE example "mise run archive 42" header="Archive a message"
 
@@ -11,9 +11,7 @@ source "$MISE_CONFIG_ROOT/lib/email.sh"
 ID="$usage_id"
 
 if [[ -z "$ID" ]]; then
-  echo "Usage: emails archive <id>"
-  echo ""
-  echo "Moves message to Archive folder. Find IDs with: emails list"
+  echo "Error: Message ID must not be empty"
   exit 1
 fi
 

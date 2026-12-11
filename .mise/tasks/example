@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #MISE description="Print a starter TSX email example"
 #USAGE arg "[name]" default="" help="Example name to print (omit to list examples)"
-#USAGE example "mise run example business-letter" header="Print an example"
+#USAGE example "mise run example business-letter > draft.tsx" header="Save an example to a file"
+#USAGE example "mise run compose draft.tsx > draft.html" header="Render the saved example"
 
 set -euo pipefail
 
@@ -15,14 +16,8 @@ list_examples() {
 }
 
 if [[ -z "$EXAMPLE_NAME" ]]; then
-  cat <<EOF
-Available email examples:
-$(list_examples | sed 's/^/  - /')
-
-Usage:
-  emails example business-letter > draft.tsx
-  emails compose draft.tsx > draft.html
-EOF
+  echo "Available email examples:"
+  list_examples | sed 's/^/  - /'
   exit 0
 fi
 
