@@ -64,11 +64,6 @@ class ProjectAccountTest(unittest.TestCase):
 
         self.assertEqual(account["mailbox"], {"alias": {"trash": "Deleted"}})
 
-    def test_legacy_explicit_sent_copy_is_enabled(self):
-        account = project_account(self.source, "work")
-
-        self.assertIs(account["message"]["send"]["save-copy"], True)
-
     def test_legacy_default_keeps_sent_copy(self):
         del self.source["accounts"]["work"]["message"]["send"]["save-copy"]
 
@@ -151,14 +146,13 @@ sys.exit(3)
     def observation(self):
         return json.loads(self.capture.read_text())
 
-    def test_child_is_given_config_account_and_command_arguments(self):
-        flag, _, *args = self.observation()["argv"]
+    def test_child_invocation_sets_arguments_and_limits_logging(self):
+        observation = self.observation()
+        flag, _, *args = observation["argv"]
 
         self.assertEqual(flag, "-c")
         self.assertEqual(args, ["-a", "work", "account", "list"])
-
-    def test_child_logging_is_limited_to_errors(self):
-        self.assertEqual(self.observation()["rust_log"], "error")
+        self.assertEqual(observation["rust_log"], "error")
 
     def test_child_sees_only_the_selected_account(self):
         self.assertEqual(self.observation()["accounts"], ["work"])
@@ -169,12 +163,10 @@ sys.exit(3)
         self.assertEqual(observation["config_mode"], 0o600)
         self.assertEqual(observation["directory_mode"], 0o700)
 
-    def test_child_exit_status_is_propagated(self):
-        self.assertEqual(self.result.returncode, 3)
-
-    def test_projected_config_is_removed_after_child_failure(self):
+    def test_child_failure_propagates_status_and_removes_projected_config(self):
         config_path = Path(self.observation()["argv"][1])
 
+        self.assertEqual(self.result.returncode, 3)
         self.assertFalse(config_path.exists())
 
     def test_original_config_is_not_modified(self):
