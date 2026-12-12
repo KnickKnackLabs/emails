@@ -72,14 +72,18 @@ setup() {
   [[ "$(maildir_count Trash)" -eq 3 ]]
 }
 
-@test "purge: confirmation and force both use the selected account's Trash" {
+@test "purge: declining confirmation leaves Trash intact" {
   deposit_message --folder Trash --subject "Purge fixture"
-  deposit_message --subject "Leave this alone"
 
   run emails purge --account "$AGENT" <<< n
   [[ "$status" -ne 0 ]]
   [[ "$output" == *"Aborted"* ]]
   [[ "$(maildir_count Trash)" -eq 1 ]]
+}
+
+@test "purge: --force empties Trash and leaves INBOX intact" {
+  deposit_message --folder Trash --subject "Purge fixture"
+  deposit_message --subject "Leave this alone"
 
   run emails purge --account "$AGENT" --force
   [[ "$status" -eq 0 ]]

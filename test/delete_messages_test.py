@@ -24,33 +24,46 @@ class DeletionValidationTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("HIMALAYA_V3_TEST_BINARY"), "requires a stock Himalaya 3 binary")
 class MaildirDeletionTests(unittest.TestCase):
-    def test_permanent_delete_and_purge_leave_other_mail_alone(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            maildir = root / "mail"
-            config = root / "account.toml"
-            for uid, folder in [("only-this", ""), ("leave-this", ""), ("also-delete", "Deleted Items")]:
-                base = maildir / folder
-                for directory in ("cur", "new", "tmp"):
-                    (base / directory).mkdir(parents=True, exist_ok=True)
-                (base / "new" / uid).write_bytes(
-                    f"From: test@example.invalid\r\nSubject: {uid}\r\n\r\nFixture\r\n".encode())
-            config.write_text(f'''[accounts.fixture]
+    def setUp(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.maildir = root / "mail"
+        config = root / "account.toml"
+        config.write_text(f'''[accounts.fixture]
 email = "test@example.invalid"
-maildir.root = "{maildir}"
+maildir.root = "{self.maildir}"
 mailbox.alias.trash = "Deleted Items"
 ''')
-            deletion = MailboxDeletion.from_config(os.environ["HIMALAYA_V3_TEST_BINARY"], "fixture", config)
-            with deletion.select("INBOX", permanent=True, requested_ids=["only-this"]) as mailbox:
-                mailbox.execute(["only-this"])
-            self.assertFalse((maildir / "new/only-this").exists())
-            remaining = maildir / "new/leave-this"
-            self.assertTrue(remaining.exists())
+        self.inbox_target = self.deposit_message("only-this")
+        self.inbox_bystander = self.deposit_message("leave-this")
+        self.trash_target = self.deposit_message("also-delete", folder="Deleted Items")
+        self.deletion = MailboxDeletion.from_config(os.environ["HIMALAYA_V3_TEST_BINARY"], "fixture", config)
 
-            target = maildir / "Deleted Items/new/also-delete"
-            with deletion.select("trash", permanent=True) as mailbox:
-                self.assertEqual(mailbox.snapshot(), ["also-delete"])
-                self.assertTrue(target.exists())
-                mailbox.execute(["also-delete"])
-            self.assertFalse(target.exists())
-            self.assertTrue(remaining.exists())
+    def deposit_message(self, uid, *, folder=""):
+        base = self.maildir / folder
+        for directory in ("cur", "new", "tmp"):
+            (base / directory).mkdir(parents=True, exist_ok=True)
+
+        message = base / "new" / uid
+        message.write_bytes(f"From: test@example.invalid\r\nSubject: {uid}\r\n\r\nFixture\r\n".encode())
+        return message
+
+    def test_permanent_delete_removes_only_the_requested_message(self):
+        with self.deletion.select("INBOX", permanent=True, requested_ids=["only-this"]) as mailbox:
+            mailbox.execute(["only-this"])
+
+        self.assertFalse(self.inbox_target.exists())
+        self.assertTrue(self.inbox_bystander.exists())
+        self.assertTrue(self.trash_target.exists())
+
+    def test_trash_snapshot_is_read_only(self):
+        with self.deletion.select("trash", permanent=True) as mailbox:
+            self.assertEqual(mailbox.snapshot(), ["also-delete"])
+            self.assertTrue(self.trash_target.exists())
+
+    def test_purge_empties_aliased_trash_without_touching_inbox(self):
+        with self.deletion.select("trash", permanent=True) as mailbox:
+            mailbox.execute(mailbox.snapshot())
+
+        self.assertFalse(self.trash_target.exists())
+        self.assertTrue(self.inbox_target.exists())
+        self.assertTrue(self.inbox_bystander.exists())

@@ -152,11 +152,13 @@ setup_account() {
   [[ ! -e "$HIMALAYA_CONFIG" ]]
 }
 
-@test "account setup: rejects incomplete fingerprints and unsupported encryption" {
+@test "account setup: rejects an incomplete GPG fingerprint" {
   run setup_account work work@example.test --gpg-fingerprint 12345678
   [[ "$status" -ne 0 ]]
   [[ ! -e "$HIMALAYA_CONFIG" ]]
+}
 
+@test "account setup: rejects unsupported IMAP encryption" {
   run setup_account work work@example.test --imap-encryption none
   [[ "$status" -ne 0 ]]
   [[ ! -e "$HIMALAYA_CONFIG" ]]
