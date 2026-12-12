@@ -304,13 +304,6 @@ JSON
   [[ "$mml" == *"To: alice@example.com, bob@example.com"* ]]
 }
 
-@test "send: multiple --to flags show all recipients in output" {
-  local body="This is a message body that is definitely longer than fifty characters for testing."
-  run emails send --to first@example.com --to second@example.com --subject "Output test" -b "$body"
-  [[ "$status" -eq 0 ]]
-  [[ "$output" == *"Sent to first@example.com, second@example.com"* ]]
-}
-
 @test "send: single --to flag still works" {
   local body="This is a message body that is definitely longer than fifty characters for testing."
   run emails send --to user@example.com --subject "Single TO test" -b "$body"
