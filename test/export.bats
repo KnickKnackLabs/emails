@@ -21,12 +21,7 @@ setup() {
 }
 
 @test "export: failed listing cannot export partial results or claim an empty folder" {
-  cat > "$MOCK_BIN/himalaya" <<'MOCK'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$MOCK_HIMALAYA_CALLS"
-printf '%s\n' '{"envelopes":[{"id":"42"}],"errors":[{"code":"message-unreadable"}]}'
-exit 3
-MOCK
+  install_mock himalaya himalaya-partial-listing.bash
 
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
 
@@ -45,14 +40,7 @@ MOCK
 }
 
 @test "export: counts failed reads under strict shell" {
-  cat > "$MOCK_BIN/himalaya" <<'MOCK'
-#!/usr/bin/env bash
-echo "$@" >> "$MOCK_HIMALAYA_CALLS"
-case "$*" in
-  *'message read'*) exit 1 ;;
-esac
-MOCK
-  chmod +x "$MOCK_BIN/himalaya"
+  install_mock himalaya himalaya-failed-read.bash
 
   run emails export 42 -d "$BATS_TEST_TMPDIR/exported"
 

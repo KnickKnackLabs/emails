@@ -66,7 +66,12 @@ EOF
   mkdir -p "$BATS_TEST_TMPDIR/downloads"
 }
 
-# Create a mock himalaya that returns canned responses
+install_mock() {
+  local command="$1" fixture="$2"
+  install -m 755 "$REPO_DIR/test/fixtures/$fixture" "$MOCK_BIN/$command"
+}
+
+# Default to canned responses unless the test needs a specific protocol.
 setup_mock_himalaya() {
   isolate_emails_env
   export MOCK_BIN="$BATS_TEST_TMPDIR/bin"
@@ -80,44 +85,7 @@ setup_mock_himalaya() {
   : > "$MOCK_HIMALAYA_ARGV_CALLS"
   : > "$MOCK_HIMALAYA_STDIN"
 
-  cat > "$MOCK_BIN/himalaya" <<'MOCK'
-#!/usr/bin/env bash
-# Log the call (space-joined for existing substring assertions, and
-# length-prefixed argv for tests that need argument-boundary checks).
-echo "$@" >> "$MOCK_HIMALAYA_CALLS"
-{
-  printf 'argc=%s' "$#"
-  for arg in "$@"; do
-    printf '\t%s:%s' "${#arg}" "$arg"
-  done
-  printf '\n'
-} >> "$MOCK_HIMALAYA_ARGV_CALLS"
-
-args=("$@")
-if [[ "${args[0]:-}" = "-c" ]]; then
-  args=("${args[@]:2}")
-fi
-
-if [[ "${args[0]:-}" = "-a" ]]; then
-  args=("${args[@]:2}")
-fi
-if [[ "${args[0]:-}" = "--json" ]]; then
-  args=("${args[@]:1}")
-fi
-
-case "${args[0]:-} ${args[1]:-}" in
-  'message send')
-    cat -- "${args[2]}" >> "$MOCK_HIMALAYA_STDIN" || exit
-    printf '%s\n' '{"sent":true,"saved":false,"errors":[]}'
-    exit ;;
-esac
-
-# Read canned response if set
-if [[ -n "${MOCK_HIMALAYA_RESPONSE:-}" ]] && [[ -f "$MOCK_HIMALAYA_RESPONSE" ]]; then
-  cat "$MOCK_HIMALAYA_RESPONSE"
-fi
-MOCK
-  chmod +x "$MOCK_BIN/himalaya"
+  install_mock himalaya "${1:-himalaya.bash}"
 
   export HIMALAYA="$MOCK_BIN/himalaya"
   export PATH="$MOCK_BIN:$PATH"
