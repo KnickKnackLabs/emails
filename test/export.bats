@@ -32,7 +32,7 @@ setup() {
 }
 
 @test "export: successful empty listing is not an error" {
-  set_mock_response '{"envelopes":[],"total":0,"nextPage":null,"errors":[]}'
+  set_mock_empty_page
   run emails export --all -d "$BATS_TEST_TMPDIR/exported"
 
   [[ "$status" -eq 0 ]]

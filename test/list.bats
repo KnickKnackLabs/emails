@@ -44,7 +44,7 @@ setup() {
 }
 
 @test "list: --count reads the structured mailbox total" {
-  set_mock_response '{"envelopes":[],"total":12,"nextPage":null,"errors":[]}'
+  set_mock_empty_page 12
   run emails list --count
   [[ "$status" -eq 0 ]]
   [[ "$output" = 12 ]]

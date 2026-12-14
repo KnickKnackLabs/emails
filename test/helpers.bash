@@ -97,6 +97,18 @@ set_mock_response() {
   echo "$1" > "$MOCK_HIMALAYA_RESPONSE"
 }
 
+# A zero-size page can still report a nonzero mailbox total.
+set_mock_empty_page() {
+  local response
+  response=$(jq -cn --argjson total "${1:-0}" '{
+    envelopes: [],
+    total: $total,
+    nextPage: null,
+    errors: []
+  }') || return
+  set_mock_response "$response"
+}
+
 # Assert himalaya was called with specific args
 assert_himalaya_called() {
   grep -qF -- "$1" "$MOCK_HIMALAYA_CALLS"

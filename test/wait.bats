@@ -10,7 +10,7 @@ load helpers
 setup() {
   setup_agent
   setup_mock_himalaya
-  set_mock_response '{"envelopes":[],"total":0,"nextPage":null,"errors":[]}'
+  set_mock_empty_page
 }
 
 # wait's contract: --timeout 0 means "poll forever", --timeout 1 + --interval 1

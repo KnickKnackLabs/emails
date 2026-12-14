@@ -5,8 +5,13 @@ case "$*" in
     jq -c . "$FIXTURE"
     ;;
   *'GETQUOTAROOT INBOX'*)
-    printf '%s\n' '{"event":"untagged","kind":"QUOTA","text":"\"\" (STORAGE 1024 4096)"}' \
-      '{"completions":[{"tag":"EQ1","status":"OK"}]}'
+    jq -cn '{
+      event: "untagged",
+      kind: "QUOTA",
+      text: "\"\" (STORAGE 1024 4096)"
+    }, {
+      completions: [{ tag: "EQ1", status: "OK" }]
+    }'
     ;;
   *) exit 99 ;;
 esac

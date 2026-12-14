@@ -3,7 +3,12 @@
 uids="${MOCK_UIDS-10 20 30 42}"
 
 list_mailboxes() {
-  printf '%s\n' '{"mailboxes":[{"id":"INBOX","name":"INBOX","role":"inbox"},{"id":"Trash","name":"Trash","role":"trash"}]}'
+  jq -cn '{
+    mailboxes: [
+      { id: "INBOX", name: "INBOX", role: "inbox" },
+      { id: "Trash", name: "Trash", role: "trash" }
+    ]
+  }'
 }
 
 raw_command() {
@@ -14,14 +19,22 @@ raw_command() {
 
   case "$command" in
     CAPABILITY)
-      printf '%s\n' '{"event":"untagged","kind":"CAPABILITY","text":"IMAP4rev1 UIDPLUS MOVE"}'
+      jq -cn '{
+        event: "untagged",
+        kind: "CAPABILITY",
+        text: "IMAP4rev1 UIDPLUS MOVE"
+      }'
       ;;
     'UID SEARCH ALL')
-      printf '{"event":"untagged","kind":"SEARCH","text":"%s"}\n' "$uids"
+      jq -cn --arg uids "$uids" '{
+        event: "untagged",
+        kind: "SEARCH",
+        text: $uids
+      }'
 
       # A partial result must not be followed by a successful completion.
       if [[ "${MOCK_SEARCH_ERROR:-0}" = 1 ]]; then
-        printf '%s\n' '{"code":"read-error","error":"incomplete"}'
+        jq -cn '{ code: "read-error", error: "incomplete" }'
         return
       fi
       ;;
@@ -30,7 +43,9 @@ raw_command() {
     *) exit 1 ;;
   esac
 
-  printf '{"completions":[{"tag":"%s","status":"OK"}]}\n' "$tag"
+  jq -cn --arg tag "$tag" '{
+    completions: [{ tag: $tag, status: "OK" }]
+  }'
 }
 
 repl() {
@@ -41,11 +56,11 @@ repl() {
 
     case "$line" in
       'imap select -- '*)
-        printf '%s\n' '{"status":"OK","uidValidity":42}'
+        jq -cn '{ status: "OK", uidValidity: 42 }'
         ;;
       'imap move --no-select -- '*)
         uids=''
-        printf '%s\n' '{"status":"OK"}'
+        jq -cn '{ status: "OK" }'
         ;;
       "imap raw -- 'ED"*"'")
         request="${line#*\'}"

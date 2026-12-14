@@ -24,7 +24,7 @@ main() {
 
   if [[ "${1:-} ${2:-}" = 'message send' ]]; then
     cat -- "$3" >> "$MOCK_HIMALAYA_STDIN" || exit
-    printf '%s\n' '{"sent":true,"saved":false,"errors":[]}'
+    jq -cn '{ sent: true, saved: false, errors: [] }'
   elif [[ -f "${MOCK_HIMALAYA_RESPONSE:-}" ]]; then
     cat "$MOCK_HIMALAYA_RESPONSE"
   fi

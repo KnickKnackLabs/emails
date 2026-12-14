@@ -7,7 +7,11 @@ case "$*" in
     printf 'From: sender@example.test\n\nSynthetic message\n'
     ;;
   *'attachment list'*)
-    printf '%s\n' '{"attachments":[{"id":"2","role":"attachment","mime":"text/plain"}]}'
+    jq -cn '{
+      attachments: [
+        { id: "2", role: "attachment", mime: "text/plain" }
+      ]
+    }'
     exit 3
     ;;
 esac
