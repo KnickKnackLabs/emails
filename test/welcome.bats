@@ -6,7 +6,7 @@ load helpers
 
 setup() {
   setup_agent
-  setup_mock_himalaya
+  setup_mock_himalaya himalaya-offline.bash
 
   # Make quota fail before network; welcome should honor HIMALAYA_CONFIG.
   cat > "$HIMALAYA_CONFIG" <<EOF
@@ -17,13 +17,6 @@ EOF
 }
 
 @test "welcome: failed recent fetch uses fallback without printing himalaya stderr" {
-  cat > "$HIMALAYA" <<'MOCK'
-#!/usr/bin/env bash
-echo "mock himalaya failure: $*" >&2
-exit 42
-MOCK
-  chmod +x "$HIMALAYA"
-
   run emails welcome
 
   [[ "$status" -eq 0 ]]

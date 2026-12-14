@@ -5,7 +5,8 @@ load helpers
 
 setup() {
   setup_agent
-  setup_mock_himalaya
+  setup_mock_himalaya himalaya-sizes.bash
+
   export FIXTURE="$BATS_TEST_TMPDIR/envelopes.json"
   jq -n '[
     ["101", 10485760, "[Triangle Therapists] Office sublet", "alice@example.com"],
@@ -15,17 +16,6 @@ setup() {
     ["105", 102400, "session: Evening report", "agent@example.com"]
   ] | map({id: .[0], size: .[1], subject: .[2], from: [{email: .[3]}]}) |
   {envelopes: ., total: length, nextPage: null, errors: []}' > "$FIXTURE"
-
-  cat > "$HIMALAYA" <<'MOCK'
-#!/usr/bin/env bash
-case "$*" in
-  *'envelope list'*) jq . -c "$FIXTURE" ;;
-  *'GETQUOTAROOT INBOX'*)
-    printf '%s\n' '{"event":"untagged","kind":"QUOTA","text":"\"\" (STORAGE 1024 4096)"}' \
-      '{"completions":[{"tag":"EQ1","status":"OK"}]}' ;;
-  *) exit 99 ;;
-esac
-MOCK
 }
 
 @test "sizes lists the largest messages and limits the number of rows" {

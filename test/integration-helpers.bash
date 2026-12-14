@@ -151,17 +151,7 @@ setup_mock_gpg() {
   local mock_bin="$BATS_TEST_TMPDIR/mock-bin"
   mkdir -p "$mock_bin"
   export GPG_MOCK_RESPONSE_FILE="$BATS_TEST_TMPDIR/gpg-mock-response"
-  cat > "$mock_bin/gpg" << 'MOCK'
-#!/usr/bin/env bash
-if [[ -f "$GPG_MOCK_RESPONSE_FILE" ]] && [[ -s "$GPG_MOCK_RESPONSE_FILE" ]]; then
-  printf '[GNUPG:] VALIDSIG test-fingerprint\n'
-  printf '[GNUPG:] GOODSIG test-key %s\n' "$(< "$GPG_MOCK_RESPONSE_FILE")"
-  exit 0
-fi
-echo "gpg: no valid OpenPGP data found" >&2
-exit 2
-MOCK
-  chmod +x "$mock_bin/gpg"
+  install -m 755 "$REPO_DIR/test/fixtures/gpg-verify.bash" "$mock_bin/gpg"
   export PATH="$mock_bin:$PATH"
 }
 

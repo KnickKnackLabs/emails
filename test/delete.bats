@@ -6,46 +6,7 @@ load helpers
 
 setup() {
   setup_agent
-  setup_mock_himalaya
-  cat > "$MOCK_BIN/himalaya" <<'MOCK'
-#!/usr/bin/env bash
-printf '%s\n' "$*" >> "$MOCK_HIMALAYA_CALLS"
-case "$*" in
-  *'mailbox list'*)
-    printf '%s\n' '{"mailboxes":[{"id":"INBOX","name":"INBOX","role":"inbox"},{"id":"Trash","name":"Trash","role":"trash"}]}' ;;
-  *' repl')
-    uids="${MOCK_UIDS-10 20 30 42}"
-    while IFS= read -r line; do
-      printf '%s\n' "$line" >> "$MOCK_HIMALAYA_CALLS"
-      case "$line" in
-        'imap select -- '*)
-          printf '%s\n' '{"status":"OK","uidValidity":42}' ;;
-        'imap move --no-select -- '*)
-          uids=''
-          printf '%s\n' '{"status":"OK"}' ;;
-        "imap raw -- 'ED"*)
-          tag="${line#*\'}"
-          tag="${tag%% *}"
-          case "$line" in
-            *' CAPABILITY'"'")
-              printf '%s\n' '{"event":"untagged","kind":"CAPABILITY","text":"IMAP4rev1 UIDPLUS MOVE"}' ;;
-            *' UID SEARCH ALL'"'")
-              printf '{"event":"untagged","kind":"SEARCH","text":"%s"}\n' "$uids"
-              if [[ "${MOCK_SEARCH_ERROR:-0}" = 1 ]]; then
-                printf '%s\n' '{"code":"read-error","error":"incomplete"}'
-                continue
-              fi ;;
-            *' UID STORE '*) ;;
-            *' UID EXPUNGE '*) uids='' ;;
-            *) exit 1 ;;
-          esac
-          printf '{"completions":[{"tag":"%s","status":"OK"}]}\n' "$tag" ;;
-        *) exit 1 ;;
-      esac
-    done ;;
-  *) exit 1 ;;
-esac
-MOCK
+  setup_mock_himalaya himalaya-delete.bash
 }
 
 @test "delete: fails without arguments" {

@@ -118,25 +118,8 @@ class HimalayaInvocationTest(unittest.TestCase):
         self.config.write_text(LEGACY)
         self.capture = root / "capture.json"
         binary = root / "fake-himalaya"
-        binary.write_text(f"#!{sys.executable}\n" + '''
-import json
-import os
-import stat
-import sys
-import tomllib
-from pathlib import Path
-
-config = Path(sys.argv[2])
-observation = {
-    "argv": sys.argv[1:],
-    "rust_log": os.environ.get("RUST_LOG"),
-    "config_mode": stat.S_IMODE(config.stat().st_mode),
-    "directory_mode": stat.S_IMODE(config.parent.stat().st_mode),
-    "accounts": list(tomllib.loads(config.read_text())["accounts"]),
-}
-Path(os.environ["CAPTURE"]).write_text(json.dumps(observation))
-sys.exit(3)
-''')
+        fixture = Path(__file__).parent / "fixtures" / "himalaya_capture.py"
+        binary.write_text(f"#!{sys.executable}\n" + fixture.read_text())
         binary.chmod(0o700)
         self.result = subprocess.run([
             sys.executable, str(lib / "himalaya_config.py"), str(binary), str(self.config), "work",
