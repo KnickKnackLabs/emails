@@ -25,6 +25,7 @@ raw_command() {
         text: "IMAP4rev1 UIDPLUS MOVE"
       }'
       ;;
+
     'UID SEARCH ALL')
       jq -cn --arg uids "$uids" '{
         event: "untagged",
@@ -38,8 +39,11 @@ raw_command() {
         return
       fi
       ;;
+
     'UID STORE '*) ;; # Marking messages doesn't remove them yet.
+
     'UID EXPUNGE '*) uids='' ;;
+
     *) exit 1 ;;
   esac
 
@@ -58,14 +62,17 @@ repl() {
       'imap select -- '*)
         jq -cn '{ status: "OK", uidValidity: 42 }'
         ;;
+
       'imap move --no-select -- '*)
         uids=''
         jq -cn '{ status: "OK" }'
         ;;
+
       "imap raw -- 'ED"*"'")
         request="${line#*\'}"
         raw_command "${request%\'}"
         ;;
+
       *) exit 1 ;;
     esac
   done
@@ -76,7 +83,9 @@ main() {
 
   case "$*" in
     *'mailbox list'*) list_mailboxes ;;
+
     *' repl') repl ;;
+
     *) exit 1 ;;
   esac
 }

@@ -6,6 +6,7 @@ case "$*" in
   *'message read'*|*'message parse'*)
     printf 'From: sender@example.test\n\nSynthetic message\n'
     ;;
+
   *'attachment list'*)
     jq -cn '{
       attachments: [

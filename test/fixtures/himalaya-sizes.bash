@@ -4,6 +4,7 @@ case "$*" in
   *'envelope list'*)
     jq -c . "$FIXTURE"
     ;;
+
   *'GETQUOTAROOT INBOX'*)
     jq -cn '{
       event: "untagged",
@@ -13,5 +14,6 @@ case "$*" in
       completions: [{ tag: "EQ1", status: "OK" }]
     }'
     ;;
+
   *) exit 99 ;;
 esac
